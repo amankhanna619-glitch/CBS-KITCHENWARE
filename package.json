@@ -1,0 +1,8 @@
+{
+  "name": "cbs-kitchenware-store",
+  "version": "1.0.0",
+  "description": "CBS KITCHENWARE storefront with Razorpay auto-verified UPI payments on Netlify Functions",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

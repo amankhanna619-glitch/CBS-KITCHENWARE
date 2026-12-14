@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /admin.html
+Disallow: /admin-secure.html
+Disallow: /cbs_admin.html

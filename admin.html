@@ -1,0 +1,2976 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="X-Content-Type-Options" content="nosniff">
+    <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self';">
+    <title>CBS KITCHENWARE | Admin Dashboard</title>
+    <script>
+        if (window.top !== window.self) {
+            try { window.top.location = window.self.location; } catch (e) {}
+        }
+    </script>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Firebase Compat SDKs (Server-Verified Admin Login + Cloud Firestore Sync) -->
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+    <script src="firebase-config.js"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Google Fonts: Inter & Playfair Display -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
+                    },
+                    colors: {
+                        cbsRed: '#E62E2D',
+                        cbsRedDark: '#C81E1E',
+                        cbsCharcoal: '#222222',
+                        cbsDark: '#1A1A1A',
+                        cbsLight: '#F7F7F7'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-cbsLight text-cbsCharcoal font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- ==================== TOAST NOTIFICATION CONTAINER ==================== -->
+    <div id="toast-container" class="fixed top-24 right-5 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ==================== ADMIN LOGIN LOCK SCREEN ==================== -->
+    <div id="admin-login-screen" class="fixed inset-0 z-50 bg-gradient-to-br from-white via-red-50/50 to-gray-100 flex items-center justify-center p-4">
+        <div id="login-card" class="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-gray-200">
+            <div class="bg-cbsCharcoal text-white px-6 py-6 text-center border-b-4 border-cbsRed">
+                <div id="login-logo-container" class="w-16 h-16 mx-auto rounded-lg overflow-hidden shadow-lg mb-3"></div>
+                <h1 class="text-xl font-extrabold tracking-tight">CBS <span class="text-cbsRed">KITCHENWARE</span></h1>
+                <div class="inline-flex items-center gap-1.5 mt-2 bg-white/10 text-gray-200 border border-white/15 px-3 py-0.5 rounded-full text-[10px] uppercase tracking-widest font-bold">
+                    <span class="w-1.5 h-1.5 rounded-full bg-cbsRed animate-pulse"></span> Owner Admin Access
+                </div>
+            </div>
+
+            <form onsubmit="handleAdminLogin(event)" class="p-6 sm:p-7 space-y-4">
+                <div id="admin-login-mode-banner" class="hidden text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 px-3.5 py-2 rounded-xl flex items-center gap-2">
+                    <i class="fa-solid fa-cloud text-emerald-600"></i>
+                    <span>Firebase Cloud Auth Active • Login with your Admin Email</span>
+                </div>
+
+                <div id="admin-email-wrapper" class="hidden">
+                    <label for="admin-email-input" class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+                        Admin Email ID
+                    </label>
+                    <div class="relative flex items-center">
+                        <span class="w-7 h-7 rounded-full bg-red-50 text-cbsRed flex items-center justify-center text-xs absolute left-2.5 pointer-events-none">
+                            <i class="fa-solid fa-envelope"></i>
+                        </span>
+                        <input
+                            type="email"
+                            id="admin-email-input"
+                            autocomplete="username"
+                            placeholder="admin@yourdomain.com"
+                            class="w-full pl-12 pr-4 py-2.5 text-sm font-medium bg-gray-50 border border-gray-200 rounded-full focus:outline-none focus:border-cbsRed focus:bg-white transition-all"
+                        >
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label for="admin-password-input" class="block text-xs font-bold text-gray-700 uppercase tracking-wider">
+                            Enter Admin Password
+                        </label>
+                        <button type="button" id="admin-forgot-pass-btn" onclick="sendAdminResetEmail()" class="hidden text-[11px] font-bold text-cbsRed hover:underline cursor-pointer">
+                            Forgot Password?
+                        </button>
+                    </div>
+                    <div class="relative flex items-center">
+                        <span class="w-7 h-7 rounded-full bg-red-50 text-cbsRed flex items-center justify-center text-xs absolute left-2.5 pointer-events-none">
+                            <i class="fa-solid fa-lock"></i>
+                        </span>
+                        <input
+                            type="password"
+                            id="admin-password-input"
+                            required
+                            autocomplete="current-password"
+                            placeholder="Enter password..."
+                            class="w-full pl-12 pr-11 py-2.5 text-sm font-medium bg-gray-50 border border-gray-200 rounded-full focus:outline-none focus:border-cbsRed focus:bg-white transition-all"
+                        >
+                        <button
+                            type="button"
+                            onclick="togglePasswordVisibility('admin-password-input', 'toggle-login-eye')"
+                            class="absolute right-2 w-7 h-7 rounded-full text-gray-400 hover:bg-gray-100 hover:text-cbsCharcoal flex items-center justify-center cursor-pointer transition-colors"
+                            aria-label="Toggle Password Visibility"
+                        >
+                            <i id="toggle-login-eye" class="fa-regular fa-eye text-xs"></i>
+                        </button>
+                    </div>
+                    <p id="login-error-msg" class="hidden text-xs font-bold text-cbsRed mt-2 flex items-center gap-1.5 px-2">
+                        <i class="fa-solid fa-circle-exclamation"></i>
+                        <span>Incorrect password. Please try again.</span>
+                    </p>
+                </div>
+
+                <button type="submit" id="admin-login-submit-btn" class="group w-full h-11 bg-cbsRed hover:bg-cbsRedDark text-white text-sm font-bold rounded-full shadow-lg shadow-red-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer">
+                    <span class="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center text-[11px]">
+                        <i class="fa-solid fa-unlock-keyhole"></i>
+                    </span>
+                    <span>Unlock Admin Dashboard</span>
+                </button>
+
+                <div class="pt-3 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
+                    <a href="index.html" class="inline-flex items-center gap-1.5 px-3 h-8 rounded-full bg-gray-100 hover:bg-cbsCharcoal text-cbsCharcoal hover:text-white font-bold transition-all">
+                        <i class="fa-solid fa-arrow-left text-[11px]"></i> Back to Store
+                    </a>
+                    <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-400">
+                        <i class="fa-solid fa-shield-halved text-cbsRed"></i> Protected Panel
+                    </span>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== PROTECTED ADMIN SHELL ==================== -->
+    <div id="admin-app-shell" class="hidden flex-1 flex flex-col">
+
+        <!-- TOP BRAND STRIP (Matches Main Store) -->
+        <div class="bg-cbsCharcoal text-white text-[11px] sm:text-xs py-2 px-4 border-b border-cbsRed/40">
+            <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+                <span class="inline-flex items-center gap-2 font-semibold tracking-wide truncate">
+                    <span class="w-2 h-2 rounded-full bg-cbsRed animate-pulse flex-shrink-0"></span>
+                    <span class="truncate">CBS KITCHENWARE OWNER DASHBOARD • AUTO-SYNCS LIVE WITH MAIN STORE</span>
+                </span>
+                <span id="cloud-sync-badge" class="hidden sm:inline-flex items-center gap-1.5 text-amber-300 font-bold flex-shrink-0">
+                    <span id="cloud-sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-300 animate-pulse"></span>
+                    <span id="cloud-sync-text">Local Mode</span>
+                </span>
+            </div>
+        </div>
+
+        <!-- STICKY WHITE NAVBAR (Matches Main Store Sleek Pill Icons) -->
+        <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-gray-200 shadow-sm">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex items-center justify-between h-20 gap-3">
+                    <!-- Brand Logo + Title -->
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div id="admin-logo-container" class="w-12 h-12 sm:w-14 sm:h-14 rounded-md overflow-hidden shadow-md flex-shrink-0"></div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2">
+                                <h1 class="text-base sm:text-xl font-extrabold tracking-tight text-cbsCharcoal leading-none truncate">
+                                    CBS <span class="text-cbsRed">KITCHENWARE</span>
+                                </h1>
+                                <span class="hidden sm:inline-flex items-center text-[10px] font-extrabold uppercase tracking-wider bg-red-50 text-cbsRed border border-red-200 px-2 py-0.5 rounded-full">Admin</span>
+                            </div>
+                            <p class="text-[10px] sm:text-[11px] font-semibold tracking-wider text-gray-500 uppercase mt-1 truncate">
+                                Designer For Your Kitchen • Since 1976
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Sleek Compact Action Pill Buttons (Matching Main Site) -->
+                    <div class="flex items-center gap-2 flex-shrink-0">
+                        <button onclick="prepareNewProduct()" title="Quick Add Product" class="group flex items-center gap-1.5 pl-1.5 pr-2.5 sm:pr-3.5 h-9 rounded-full bg-cbsRed hover:bg-cbsRedDark text-white text-xs font-bold shadow-sm transition-all duration-200 cursor-pointer">
+                            <span class="w-6 h-6 rounded-full bg-white/20 text-white flex items-center justify-center text-[11px]">
+                                <i class="fa-solid fa-plus"></i>
+                            </span>
+                            <span class="hidden md:inline tracking-tight">Add Product</span>
+                        </button>
+
+                        <a href="index.html" target="_blank" rel="noopener noreferrer" title="Open Main Store" class="group flex items-center gap-1.5 pl-1.5 pr-2.5 sm:pr-3.5 h-9 rounded-full bg-white hover:bg-cbsCharcoal text-cbsCharcoal hover:text-white border border-gray-200 hover:border-cbsCharcoal text-xs font-bold shadow-sm transition-all duration-200">
+                            <span class="w-6 h-6 rounded-full bg-red-50 text-cbsRed group-hover:bg-white/20 group-hover:text-white flex items-center justify-center text-[11px] transition-colors">
+                                <i class="fa-solid fa-store"></i>
+                            </span>
+                            <span class="hidden sm:inline tracking-tight">Store</span>
+                        </a>
+
+                        <button onclick="logoutAdmin()" title="Lock Admin Panel" aria-label="Lock Admin Panel" class="group flex items-center gap-1.5 pl-1.5 pr-2.5 sm:pr-3.5 h-9 rounded-full bg-gray-100 hover:bg-cbsRed text-cbsCharcoal hover:text-white border border-gray-200 hover:border-cbsRed text-xs font-bold shadow-sm transition-all duration-200 cursor-pointer">
+                            <span class="w-6 h-6 rounded-full bg-white text-cbsCharcoal group-hover:bg-white/20 group-hover:text-white flex items-center justify-center text-[11px] transition-colors">
+                                <i class="fa-solid fa-lock"></i>
+                            </span>
+                            <span class="hidden sm:inline tracking-tight">Lock</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- MAIN DASHBOARD CONTENT -->
+        <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 space-y-6">
+
+            <!-- Firebase Cloud Setup Notice (Hidden automatically once firebase-config.js is configured) -->
+            <div id="firebase-setup-alert" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+                <div class="flex items-start gap-3">
+                    <div class="w-9 h-9 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center flex-shrink-0 text-sm">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                    </div>
+                    <div class="text-xs text-amber-950 leading-relaxed">
+                        <div class="font-extrabold text-sm">Firebase Cloud Database Not Configured Yet (Local Preview Mode)</div>
+                        <p class="mt-0.5">Changes made right now save only on this browser. Paste your free Firebase config in <strong>firebase-config.js</strong> and redeploy so updates go live to all customers instantly.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Stats Strip -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white p-4 sm:p-5 rounded-2xl border border-gray-200 hover:border-cbsRed/40 shadow-sm hover:shadow-md transition-all flex items-center gap-3.5">
+                    <div class="w-10 h-10 rounded-full bg-red-50 text-cbsRed border border-red-100 flex items-center justify-center text-sm flex-shrink-0">
+                        <i class="fa-solid fa-boxes-stacked"></i>
+                    </div>
+                    <div>
+                        <div class="text-xs font-semibold text-gray-500">Total Products</div>
+                        <div id="stat-total" class="text-2xl font-extrabold text-cbsCharcoal leading-tight">0</div>
+                    </div>
+                </div>
+                <div class="bg-white p-4 sm:p-5 rounded-2xl border border-gray-200 hover:border-amber-300 shadow-sm hover:shadow-md transition-all flex items-center gap-3.5">
+                    <div class="w-10 h-10 rounded-full bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center text-sm flex-shrink-0">
+                        <i class="fa-solid fa-plate-wheat"></i>
+                    </div>
+                    <div>
+                        <div class="text-xs font-semibold text-gray-500">Fitness Thalis</div>
+                        <div id="stat-thalis" class="text-2xl font-extrabold text-cbsCharcoal leading-tight">0</div>
+                    </div>
+                </div>
+                <div class="bg-white p-4 sm:p-5 rounded-2xl border border-gray-200 hover:border-emerald-300 shadow-sm hover:shadow-md transition-all flex items-center gap-3.5">
+                    <div class="w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center text-sm flex-shrink-0">
+                        <i class="fa-solid fa-people-roof"></i>
+                    </div>
+                    <div>
+                        <div class="text-xs font-semibold text-gray-500">Family Combos</div>
+                        <div id="stat-combos" class="text-2xl font-extrabold text-cbsCharcoal leading-tight">0</div>
+                    </div>
+                </div>
+                <div class="bg-white p-4 sm:p-5 rounded-2xl border border-gray-200 hover:border-blue-300 shadow-sm hover:shadow-md transition-all flex items-center gap-3.5">
+                    <div class="w-10 h-10 rounded-full bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center text-sm flex-shrink-0">
+                        <i class="fa-solid fa-kitchen-set"></i>
+                    </div>
+                    <div>
+                        <div class="text-xs font-semibold text-gray-500">Kitchenware &amp; Others</div>
+                        <div id="stat-kitchenware" class="text-2xl font-extrabold text-cbsCharcoal leading-tight">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dashboard Panel Card -->
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+                <!-- Navigation Pill Tabs (Matches Main Store Style) -->
+                <div class="bg-gray-50/80 px-4 sm:px-6 py-3 flex items-center gap-2 border-b border-gray-200 overflow-x-auto no-scrollbar">
+                    <button onclick="switchAdminTab('list')" id="tab-admin-list" class="whitespace-nowrap inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-bold rounded-full bg-cbsRed text-white shadow-sm transition-all cursor-pointer">
+                        <i class="fa-solid fa-list-ul text-[11px]"></i> All Products &amp; Prices
+                    </button>
+                    <button onclick="prepareNewProduct()" id="tab-admin-add" class="whitespace-nowrap inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-bold rounded-full bg-white text-gray-600 border border-gray-200 hover:border-cbsCharcoal hover:text-cbsCharcoal transition-all cursor-pointer">
+                        <i class="fa-solid fa-plus text-[11px]"></i> <span id="tab-add-label">Add New Product</span>
+                    </button>
+                    <button onclick="switchAdminTab('categories')" id="tab-admin-categories" class="whitespace-nowrap inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-bold rounded-full bg-white text-gray-600 border border-gray-200 hover:border-cbsCharcoal hover:text-cbsCharcoal transition-all cursor-pointer">
+                        <i class="fa-solid fa-tags text-[11px]"></i> Categories
+                    </button>
+                    <button onclick="switchAdminTab('coupons')" id="tab-admin-coupons" class="whitespace-nowrap inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-bold rounded-full bg-white text-gray-600 border border-gray-200 hover:border-cbsCharcoal hover:text-cbsCharcoal transition-all cursor-pointer">
+                        <i class="fa-solid fa-ticket text-[11px]"></i> Coupons
+                    </button>
+                    <button onclick="switchAdminTab('banners')" id="tab-admin-banners" class="whitespace-nowrap inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-bold rounded-full bg-white text-gray-600 border border-gray-200 hover:border-cbsCharcoal hover:text-cbsCharcoal transition-all cursor-pointer">
+                        <i class="fa-solid fa-panorama text-[11px]"></i> Offer Banner
+                    </button>
+                    <button onclick="switchAdminTab('settings')" id="tab-admin-settings" class="whitespace-nowrap inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-bold rounded-full bg-white text-gray-600 border border-gray-200 hover:border-cbsCharcoal hover:text-cbsCharcoal transition-all cursor-pointer">
+                        <i class="fa-solid fa-gear text-[11px]"></i> Store Settings &amp; Backup
+                    </button>
+                </div>
+
+                <!-- Panel Content -->
+                <div class="p-5 sm:p-6">
+
+                    <!-- TAB 1: PRODUCTS LIST -->
+                    <div id="admin-panel-list" class="space-y-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="relative flex-1 max-w-sm">
+                                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+                                <input type="text" id="admin-search" oninput="renderAdminProductList()" placeholder="Search catalog..." class="w-full pl-9 pr-4 h-10 text-sm bg-gray-50 border border-gray-200 rounded-full focus:outline-none focus:border-cbsRed focus:bg-white transition-all">
+                            </div>
+                            <button onclick="prepareNewProduct()" class="inline-flex items-center justify-center gap-1.5 pl-2 pr-4 h-10 rounded-full bg-cbsRed hover:bg-cbsRedDark text-white text-xs font-bold shadow-sm transition-all cursor-pointer">
+                                <span class="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center text-[11px]"><i class="fa-solid fa-plus"></i></span>
+                                <span>Add New Product</span>
+                            </button>
+                        </div>
+
+                        <div id="admin-products-table" class="space-y-3"></div>
+                    </div>
+
+                    <!-- TAB 2: ADD / EDIT PRODUCT FORM -->
+                    <div id="admin-panel-add" class="hidden max-w-3xl">
+                        <div class="mb-5">
+                            <h2 id="form-heading" class="text-xl font-extrabold text-cbsCharcoal">Add New Product</h2>
+                            <p class="text-xs text-gray-500 mt-0.5">Saved products appear immediately on the CBS Kitchenware store.</p>
+                        </div>
+
+                        <form id="product-form" onsubmit="saveProductForm(event)" class="space-y-4">
+                            <input type="hidden" id="edit-product-id">
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1">Product Name *</label>
+                                    <input type="text" id="prod-name" required placeholder="e.g., CBS Smart Fitness Thali – Pro" class="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1">Category *</label>
+                                    <div class="flex gap-2">
+                                        <select id="prod-category" required class="flex-1 px-3.5 py-2.5 text-sm border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed bg-white"></select>
+                                        <button type="button" onclick="toggleQuickCategoryInput()" title="Add New Category" class="px-3 py-2.5 bg-gray-100 hover:bg-cbsRed hover:text-white text-cbsCharcoal text-xs font-bold rounded-xl border border-gray-300 transition-colors cursor-pointer whitespace-nowrap">
+                                            <i class="fa-solid fa-plus"></i> New
+                                        </button>
+                                    </div>
+                                    <div id="quick-category-box" class="hidden mt-2 flex gap-2">
+                                        <input type="text" id="quick-category-input" placeholder="Type new category name..." onkeydown="if(event.key==='Enter'){event.preventDefault();addQuickCategory();}" class="flex-1 px-3 py-2 text-xs border border-cbsRed/50 rounded-lg focus:outline-none focus:border-cbsRed bg-white">
+                                        <button type="button" onclick="addQuickCategory()" class="px-3.5 py-2 bg-cbsRed hover:bg-cbsRedDark text-white text-xs font-bold rounded-lg cursor-pointer whitespace-nowrap">Save</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1">Size / Variant Tag</label>
+                                    <input type="text" id="prod-tag" placeholder="e.g., Large 13&quot; | 304 Steel" class="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1">Highlight Badge (Optional)</label>
+                                    <input type="text" id="prod-badge" placeholder="e.g., Bestseller, New Launch, Save ₹500" class="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed">
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1">Selling Price (₹) *</label>
+                                    <input type="number" id="prod-price" required min="1" placeholder="e.g., 1099" class="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1">Original MRP (₹) *</label>
+                                    <input type="number" id="prod-mrp" required min="1" placeholder="e.g., 1599" class="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 mb-1">Product Description *</label>
+                                <textarea id="prod-desc" rows="3" required placeholder="Write detailed product features, steel grade, dimensions, care instructions..." class="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed"></textarea>
+                            </div>
+
+                            <!-- Multi-Photo Upload & Gallery Manager -->
+                            <div class="bg-gray-50 p-4 rounded-2xl border border-gray-200 space-y-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <label class="text-xs font-extrabold text-cbsCharcoal flex items-center gap-1.5">
+                                        <i class="fa-regular fa-images text-cbsRed"></i> Product Photos Gallery (Upload Multiple)
+                                    </label>
+                                    <span id="image-count-badge" class="text-[11px] font-bold text-gray-500">0 photos added</span>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-gray-600 mb-1">Upload Photos from Phone / PC</label>
+                                        <input type="file" id="prod-image-file" accept="image/*" multiple onchange="handleImageUpload(event)" class="block w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-cbsRed file:text-white hover:file:bg-cbsRedDark cursor-pointer bg-white border border-gray-300 rounded-xl p-1">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-gray-600 mb-1">Or Add Image URL</label>
+                                        <div class="flex gap-2">
+                                            <input type="url" id="prod-image-url" placeholder="https://example.com/photo.jpg" class="flex-1 px-3 py-2 text-xs bg-white border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed">
+                                            <button type="button" onclick="addImageUrl()" class="px-3.5 py-2 bg-cbsCharcoal hover:bg-black text-white text-xs font-bold rounded-xl cursor-pointer whitespace-nowrap">Add URL</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div id="image-gallery-preview" class="hidden space-y-2 pt-2 border-t border-gray-200">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-[11px] font-semibold text-gray-500">1st photo is the Main Cover. Click star (★) on any photo to make it Cover.</span>
+                                        <button type="button" onclick="clearProductImage()" class="text-xs font-bold text-cbsRed hover:underline cursor-pointer">Remove All</button>
+                                    </div>
+                                    <div id="image-gallery-grid" class="grid grid-cols-3 sm:grid-cols-5 gap-2.5"></div>
+                                </div>
+                            </div>
+
+                            <!-- Sizes & Designs (Product Variants Manager) -->
+                            <div class="bg-gray-50 p-4 rounded-2xl border border-gray-200 space-y-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <label class="text-xs font-extrabold text-cbsCharcoal flex items-center gap-1.5">
+                                            <i class="fa-solid fa-layer-group text-cbsRed"></i> Sizes &amp; Designs (Optional Variants)
+                                        </label>
+                                        <p class="text-[11px] text-gray-500 mt-0.5">Add multiple sizes, designs/finishes, custom prices, or link a specific gallery photo. Leave empty for a single standard product.</p>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <span id="variant-count-badge" class="text-[11px] font-bold text-gray-500">0 variants</span>
+                                        <button type="button" onclick="addVariantRow()" class="px-3.5 h-8 bg-cbsCharcoal hover:bg-cbsRed text-white text-xs font-bold rounded-full shadow-sm transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
+                                            <i class="fa-solid fa-plus"></i> Add Variant
+                                        </button>
+                                    </div>
+                                </div>
+                                <div id="variants-editor-list" class="space-y-2.5"></div>
+                            </div>
+
+                            <div class="flex items-center justify-end gap-3 pt-2">
+                                <button type="button" onclick="switchAdminTab('list')" class="px-5 h-10 rounded-full text-xs sm:text-sm font-bold text-gray-600 hover:bg-gray-100 border border-gray-200 transition-all cursor-pointer">Cancel</button>
+                                <button type="submit" class="px-6 h-10 rounded-full text-xs sm:text-sm font-bold bg-cbsRed hover:bg-cbsRedDark text-white shadow-md transition-all cursor-pointer">
+                                    <i class="fa-solid fa-check mr-1.5"></i> Save &amp; Publish to Store
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- TAB 3: MANAGE CUSTOM CATEGORIES -->
+                    <div id="admin-panel-categories" class="hidden max-w-2xl space-y-5">
+                        <div>
+                            <h2 class="text-xl font-extrabold text-cbsCharcoal">Manage Product Categories</h2>
+                            <p class="text-xs text-gray-500 mt-0.5">Add your own custom categories or remove old ones. All changes automatically sync to the product form and main store.</p>
+                        </div>
+
+                        <form onsubmit="addCategoryFromTab(event)" class="flex flex-col sm:flex-row gap-2.5 bg-gray-50 p-4 rounded-2xl border border-gray-200">
+                            <div class="relative flex-1">
+                                <i class="fa-solid fa-tag absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+                                <input type="text" id="new-category-input" required placeholder="e.g., Pressure Cookers, Gift Sets, Tiffin Boxes..." class="w-full pl-9 pr-4 py-2.5 text-sm bg-white border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed">
+                            </div>
+                            <button type="submit" class="bg-cbsRed hover:bg-cbsRedDark text-white text-xs sm:text-sm font-bold px-5 py-2.5 rounded-xl shadow-sm transition-all cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap">
+                                <i class="fa-solid fa-plus"></i> Add Category
+                            </button>
+                        </form>
+
+                        <div class="space-y-2.5">
+                            <div class="flex items-center justify-between text-xs font-bold text-gray-500 uppercase tracking-wider px-1">
+                                <span>Saved Categories</span>
+                                <span id="category-total-count">0 Categories</span>
+                            </div>
+                            <div id="admin-categories-list" class="space-y-2.5"></div>
+                        </div>
+                    </div>
+
+                    <!-- TAB 4: MANAGE CUSTOM COUPON CODES -->
+                    <div id="admin-panel-coupons" class="hidden max-w-3xl space-y-5">
+                        <div>
+                            <h2 class="text-xl font-extrabold text-cbsCharcoal">Manage Custom Coupon Codes</h2>
+                            <p class="text-xs text-gray-500 mt-0.5">Create your own discount coupons, pause them, or delete them anytime. Active coupons automatically appear in the store header ticker and cart. Only 1 coupon can be used at a time per customer ID.</p>
+                        </div>
+
+                        <form id="coupon-create-form" onsubmit="addCouponFromTab(event)" class="bg-gray-50 p-4 sm:p-5 rounded-2xl border border-gray-200 space-y-4">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1">Coupon Code *</label>
+                                    <input type="text" id="new-coupon-code" required maxlength="20" placeholder="e.g., FESTIVE15" class="w-full px-3.5 py-2.5 text-sm uppercase font-bold bg-white border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1">Discount Type *</label>
+                                    <select id="new-coupon-type" class="w-full px-3 py-2.5 text-sm bg-white border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed">
+                                        <option value="percent">Percentage (% OFF)</option>
+                                        <option value="flat">Flat Amount (₹ OFF)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1">Discount Value *</label>
+                                    <input type="number" id="new-coupon-value" required min="1" placeholder="e.g., 10 or 100" class="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1">Min Order (₹)</label>
+                                    <input type="number" id="new-coupon-min" min="0" value="0" placeholder="0 for no min" class="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed">
+                                </div>
+                            </div>
+                            <div class="flex justify-end">
+                                <button type="submit" class="bg-cbsRed hover:bg-cbsRedDark text-white text-xs sm:text-sm font-bold px-5 py-2.5 rounded-xl shadow-sm transition-all cursor-pointer flex items-center gap-2">
+                                    <i class="fa-solid fa-plus"></i> Save &amp; Publish Coupon
+                                </button>
+                            </div>
+                        </form>
+
+                        <div class="space-y-2.5">
+                            <div class="flex items-center justify-between text-xs font-bold text-gray-500 uppercase tracking-wider px-1">
+                                <span>Saved Coupons</span>
+                                <span id="coupon-total-count">0 Coupons</span>
+                            </div>
+                            <div id="admin-coupons-list" class="space-y-2.5"></div>
+                        </div>
+                    </div>
+
+                    <!-- TAB 4B: MANAGE OFFER / SALE BANNERS -->
+                    <div id="admin-panel-banners" class="hidden max-w-4xl space-y-6">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                                <h2 class="text-xl font-extrabold text-cbsCharcoal">Offer &amp; Sale Banner Manager</h2>
+                                <p class="text-xs text-gray-500 mt-0.5">Upload sale/offer banners anytime. Turn OFF or delete banners whenever there is no sale — your main site will automatically return to its normal look.</p>
+                            </div>
+                        </div>
+
+                        <!-- Master Banner Visibility Control Card -->
+                        <div id="banner-master-card" class="p-4 sm:p-5 rounded-2xl border border-gray-200 bg-gray-50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div id="banner-master-icon" class="w-10 h-10 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center text-sm flex-shrink-0">
+                                    <i class="fa-solid fa-eye-slash"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <span class="font-extrabold text-sm text-cbsCharcoal">Main Store Banner Status:</span>
+                                        <span id="banner-master-status-pill" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-gray-200 text-gray-700">Normal Site (No Active Banner)</span>
+                                    </div>
+                                    <p id="banner-master-desc" class="text-xs text-gray-500 mt-0.5">Add a banner below to show offers on your main store.</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 flex-shrink-0">
+                                <button type="button" id="btn-toggle-master-banner" onclick="toggleMasterBannerVisibility()" class="inline-flex items-center gap-1.5 px-4 h-9 rounded-full text-xs font-bold shadow-sm transition-all cursor-pointer bg-cbsCharcoal hover:bg-cbsRed text-white whitespace-nowrap">
+                                    <i class="fa-solid fa-power-off text-[11px]"></i>
+                                    <span id="btn-toggle-master-label">Turn OFF (Normal Site)</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Add / Edit Offer Banner Form -->
+                        <form id="banner-form" onsubmit="saveBannerForm(event)" class="bg-gray-50 p-4 sm:p-5 rounded-2xl border border-gray-200 space-y-4">
+                            <input type="hidden" id="edit-banner-id">
+
+                            <div class="flex items-center justify-between gap-2">
+                                <h3 id="banner-form-heading" class="text-sm font-extrabold text-cbsCharcoal flex items-center gap-2">
+                                    <span class="w-6 h-6 rounded-full bg-red-100 text-cbsRed flex items-center justify-center text-[11px]"><i class="fa-solid fa-plus"></i></span>
+                                    <span>Add New Offer / Sale Banner</span>
+                                </h3>
+                                <button type="button" id="btn-cancel-banner-edit" onclick="resetBannerForm()" class="hidden text-xs font-bold text-cbsRed hover:underline cursor-pointer">Cancel Edit</button>
+                            </div>
+
+                            <!-- Image Upload or URL -->
+                            <div class="bg-white p-3.5 rounded-xl border border-gray-200 space-y-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <label class="text-xs font-extrabold text-cbsCharcoal flex items-center gap-1.5">
+                                        <i class="fa-regular fa-image text-cbsRed"></i> Banner Image (Optional — Wide photo e.g. 1400×420 works best)
+                                    </label>
+                                    <button type="button" id="btn-clear-banner-img" onclick="clearBannerImageInput()" class="hidden text-[11px] font-bold text-cbsRed hover:underline cursor-pointer">
+                                        <i class="fa-solid fa-trash mr-1"></i> Remove Photo
+                                    </button>
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-gray-600 mb-1">Upload Banner Photo from Phone / PC</label>
+                                        <input type="file" id="banner-image-file" accept="image/*" onchange="handleBannerImageUpload(event)" class="block w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-cbsRed file:text-white hover:file:bg-cbsRedDark cursor-pointer bg-gray-50 border border-gray-300 rounded-xl p-1">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-gray-600 mb-1">Or Paste Banner Image URL</label>
+                                        <div class="flex gap-2">
+                                            <input type="url" id="banner-image-url" oninput="onBannerUrlInput()" placeholder="https://example.com/sale-banner.jpg" class="flex-1 px-3 py-2 text-xs bg-gray-50 border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed focus:bg-white">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Optional Text Overlay / Text-Only Sale Banner -->
+                            <div class="bg-white p-3.5 rounded-xl border border-gray-200 space-y-3">
+                                <div>
+                                    <div class="text-xs font-extrabold text-cbsCharcoal flex items-center gap-1.5">
+                                        <i class="fa-solid fa-bullhorn text-cbsRed"></i> Offer Text &amp; Button (Optional)
+                                    </div>
+                                    <p class="text-[11px] text-gray-500 mt-0.5">If your uploaded banner graphic already has text, leave these fields empty for a clean full-image banner. Or fill them to create an instant stylish Sale Banner even without an image.</p>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-gray-700 mb-1">Top Offer Tag / Badge</label>
+                                        <input type="text" id="banner-badge" oninput="renderBannerLivePreview()" placeholder="e.g., DIWALI MEGA SALE • LIMITED TIME" class="w-full px-3 py-2 text-xs bg-gray-50 border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed focus:bg-white">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-gray-700 mb-1">Main Headline</label>
+                                        <input type="text" id="banner-title" oninput="renderBannerLivePreview()" placeholder="e.g., Flat 20% OFF on CBS Fitness Thalis" class="w-full px-3 py-2 text-xs bg-gray-50 border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed focus:bg-white">
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-gray-700 mb-1">Offer Subtext / Details</label>
+                                        <input type="text" id="banner-subtitle" oninput="renderBannerLivePreview()" placeholder="e.g., Free Pan-India Shipping on ₹999+ • Use Code CBS10" class="w-full px-3 py-2 text-xs bg-gray-50 border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed focus:bg-white">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-gray-700 mb-1">Button Text</label>
+                                        <input type="text" id="banner-btn-text" oninput="renderBannerLivePreview()" placeholder="e.g., Shop Sale Now" class="w-full px-3 py-2 text-xs bg-gray-50 border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed focus:bg-white">
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-gray-700 mb-1">Banner Style Theme</label>
+                                        <select id="banner-theme" onchange="renderBannerLivePreview()" class="w-full px-3 py-2 text-xs bg-gray-50 border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed">
+                                            <option value="red">CBS Festive Red</option>
+                                            <option value="dark">Premium Dark Charcoal</option>
+                                            <option value="gold">Royal Festive Gold</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-gray-700 mb-1">When Customer Clicks Banner</label>
+                                        <select id="banner-action-type" onchange="toggleBannerActionCategory()" class="w-full px-3 py-2 text-xs bg-gray-50 border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed">
+                                            <option value="catalog">Go to All Products</option>
+                                            <option value="category">Open Specific Category</option>
+                                            <option value="none">No Click Action</option>
+                                        </select>
+                                    </div>
+                                    <div id="banner-action-cat-wrap" class="hidden">
+                                        <label class="block text-[11px] font-bold text-gray-700 mb-1">Select Category</label>
+                                        <select id="banner-action-category" class="w-full px-3 py-2 text-xs bg-gray-50 border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed"></select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Live Preview -->
+                            <div id="banner-live-preview-wrap" class="hidden space-y-2">
+                                <div class="text-[11px] font-extrabold uppercase tracking-wider text-gray-500">Live Main Site Preview</div>
+                                <div id="banner-live-preview" class="rounded-2xl overflow-hidden border border-gray-200 shadow-md"></div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                                <button type="button" onclick="resetBannerForm()" class="px-4 h-10 rounded-full text-xs font-bold text-gray-600 bg-white border border-gray-200 hover:bg-gray-100 cursor-pointer">Clear Form</button>
+                                <button type="submit" id="btn-save-banner" class="inline-flex items-center gap-1.5 bg-cbsRed hover:bg-cbsRedDark text-white text-xs sm:text-sm font-bold px-6 h-10 rounded-full shadow-md transition-all cursor-pointer">
+                                    <i class="fa-solid fa-check"></i> <span id="btn-save-banner-label">Save &amp; Publish Banner</span>
+                                </button>
+                            </div>
+                        </form>
+
+                        <!-- Saved Banners List -->
+                        <div class="space-y-2.5">
+                            <div class="flex items-center justify-between px-1">
+                                <div class="text-xs font-bold text-gray-500 uppercase tracking-wider">Saved Offer Banners (<span id="banner-total-count">0</span>)</div>
+                                <button type="button" id="btn-clear-all-banners" onclick="clearAllBanners()" class="hidden text-xs font-bold text-cbsRed hover:underline cursor-pointer">
+                                    <i class="fa-solid fa-trash mr-1"></i> Remove All Banners
+                                </button>
+                            </div>
+                            <div id="admin-banners-list" class="space-y-2.5"></div>
+                        </div>
+                    </div>
+
+                    <!-- TAB 5: STORE SETTINGS & BACKUP -->
+                    <div id="admin-panel-settings" class="hidden max-w-2xl space-y-6">
+                        <div class="space-y-4">
+                            <h2 class="text-lg font-extrabold text-cbsCharcoal">Store &amp; UPI Payment Settings</h2>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 mb-1">WhatsApp Order Number (with Country Code, e.g. 918847555639)</label>
+                                <input type="text" id="setting-whatsapp" class="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed">
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-red-50/60 p-4 rounded-xl border border-red-200/70">
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1">
+                                        <i class="fa-solid fa-qrcode text-cbsRed mr-1"></i> UPI ID for Online Payments *
+                                    </label>
+                                    <input type="text" id="setting-upi-id" placeholder="aman.khanna8836@oksbi" class="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1">UPI Payee / Business Name</label>
+                                    <input type="text" id="setting-upi-name" placeholder="CBS KITCHENWARE" class="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 mb-1">Top Announcement Bar Text</label>
+                                <input type="text" id="setting-announcement" class="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed">
+                            </div>
+                            <button onclick="saveStoreSettings()" class="inline-flex items-center gap-2 bg-cbsCharcoal hover:bg-cbsRed text-white text-xs sm:text-sm font-bold px-6 h-10 rounded-full shadow-sm transition-all cursor-pointer">
+                                Save Store &amp; UPI Settings
+                            </button>
+                        </div>
+
+                        <hr class="border-gray-200">
+
+                        <!-- Change Admin Password -->
+                        <div class="space-y-4">
+                            <div>
+                                <h3 class="font-bold text-base text-cbsCharcoal flex items-center gap-2">
+                                    <i class="fa-solid fa-shield-halved text-cbsRed"></i> Admin Login Security
+                                </h3>
+                                <p class="text-xs text-gray-500 mt-0.5">Change your Admin Dashboard password anytime.</p>
+                            </div>
+                            <form id="change-password-form" onsubmit="changeAdminPassword(event)" class="space-y-3 bg-gray-50 p-4 rounded-xl border border-gray-200">
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1">Current Password *</label>
+                                    <input type="password" id="current-admin-pass" required placeholder="Enter current password" class="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed">
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 mb-1">New Password (min 8 chars, letters + numbers) *</label>
+                                        <input type="password" id="new-admin-pass" required minlength="8" autocomplete="new-password" placeholder="e.g., CBS#2026Store" class="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 mb-1">Confirm New Password *</label>
+                                        <input type="password" id="confirm-admin-pass" required minlength="8" autocomplete="new-password" placeholder="Re-enter new password" class="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl focus:outline-none focus:border-cbsRed">
+                                    </div>
+                                </div>
+                                <button type="submit" class="inline-flex items-center gap-1.5 bg-cbsRed hover:bg-cbsRedDark text-white text-xs sm:text-sm font-bold px-5 h-10 rounded-full shadow-sm transition-all cursor-pointer">
+                                    <i class="fa-solid fa-key mr-1.5"></i> Update Admin Password
+                                </button>
+                            </form>
+                        </div>
+
+                        <hr class="border-gray-200">
+
+                        <div class="space-y-3">
+                            <h3 class="font-bold text-sm text-cbsCharcoal">Catalog Backup &amp; Reset</h3>
+                            <p class="text-xs text-gray-500">Export your catalog as a JSON backup file, or restore defaults anytime.</p>
+                            <div class="flex flex-wrap gap-3">
+                                <button id="btn-force-cloud-sync" onclick="forcePushAllToCloud()" class="hidden inline-flex items-center px-4 h-9 rounded-full text-xs font-bold bg-cbsCharcoal text-white hover:bg-cbsRed transition-all cursor-pointer">
+                                    <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i> Sync All Data to Firebase Cloud
+                                </button>
+                                <button onclick="exportCatalogJSON()" class="inline-flex items-center px-4 h-9 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-600 hover:text-white transition-all cursor-pointer">
+                                    <i class="fa-solid fa-download mr-1.5"></i> Export Catalog (JSON)
+                                </button>
+                                <label class="inline-flex items-center px-4 h-9 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-600 hover:text-white transition-all cursor-pointer">
+                                    <i class="fa-solid fa-upload mr-1.5"></i> Import Catalog (JSON)
+                                    <input type="file" accept=".json" onchange="importCatalogJSON(event)" class="hidden">
+                                </label>
+                                <button id="reset-default-btn" onclick="handleResetDefaults()" class="inline-flex items-center px-4 h-9 rounded-full text-xs font-bold bg-red-50 text-cbsRed border border-red-200 hover:bg-cbsRed hover:text-white transition-all cursor-pointer">
+                                    <i class="fa-solid fa-rotate-left mr-1.5"></i> Reset to Default Products
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </main>
+
+        <footer class="py-5 px-4 text-center text-xs text-gray-400 bg-cbsDark border-t-4 border-cbsRed">
+            <span class="text-white font-bold">CBS <span class="text-cbsRed">KITCHENWARE</span></span> (M/S Chhabra Bartan Store) • Owner Admin Dashboard • Keep both <strong class="text-gray-200">index.html</strong> &amp; <strong class="text-gray-200">admin.html</strong> in the same folder/domain for live sync.
+        </footer>
+
+    </div> <!-- End Protected Admin Shell -->
+
+    <!-- ==================== ADMIN JAVASCRIPT LOGIC ==================== -->
+    <script>
+        /* ==========================================================================
+           1. CBS LOGO SVG & DEFAULT DATA
+           ========================================================================== */
+        const CBS_LOGO_SVG = `
+        <svg viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg" class="w-full h-full block">
+            <rect width="300" height="300" fill="#E62E2D"/>
+            <rect x="4" y="4" width="292" height="28" fill="#FFFFFF" stroke="#222222" stroke-width="1"/>
+            <text x="150" y="23" text-anchor="middle" fill="#2B2A29" font-family="Inter, Arial, sans-serif" font-size="11.2" font-weight="800" letter-spacing="0.2">AN ISO 9001:2015 CERTIFIED COMPANY</text>
+            <circle cx="255" cy="56" r="10" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+            <text x="255" y="60.5" text-anchor="middle" fill="#FFFFFF" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="800">R</text>
+            <text x="148" y="160" text-anchor="middle" fill="#FFFFFF" font-family="Georgia, 'Playfair Display', serif" font-size="124" font-weight="900" letter-spacing="-2">CBS</text>
+            <path d="M 30 185 Q 100 155 160 175 T 272 158 Q 210 212 135 186 T 30 185 Z" fill="#2B2A29"/>
+            <text x="272" y="218" text-anchor="end" fill="#FFFFFF" font-family="Inter, Arial, sans-serif" font-size="19" font-weight="800" letter-spacing="0.5">SINCE 1976</text>
+            <text x="150" y="253" text-anchor="middle" fill="#FFFFFF" font-family="Inter, Arial, sans-serif" font-size="25" font-weight="800" letter-spacing="1.2">KITCHENWARE</text>
+            <rect x="4" y="268" width="292" height="28" fill="#FFFFFF" stroke="#222222" stroke-width="1"/>
+            <text x="150" y="287" text-anchor="middle" fill="#2B2A29" font-family="Inter, Arial, sans-serif" font-size="13.5" font-weight="800" letter-spacing="0.4">DESIGNER FOR YOUR KITCHEN</text>
+        </svg>`;
+
+        const DEFAULT_SETTINGS = {
+            whatsapp: "918847555639",
+            announcement: "AN ISO 9001:2015 CERTIFIED COMPANY  •  TRUSTED SINCE 1976  •  FREE SHIPPING ON ORDERS ABOVE ₹999",
+            upiId: "aman.khanna8836@oksbi",
+            upiName: "CBS KITCHENWARE"
+        };
+
+        const DEFAULT_PRODUCTS = [
+            {
+                id: "cbs-thali-jr",
+                name: "CBS Smart Fitness Thali – Junior",
+                category: "Fitness Thalis",
+                tag: "Small | Ages 3–12",
+                price: 699,
+                mrp: 999,
+                rating: 4.9,
+                badge: "Kids Favorite",
+                desc: "Shallower grooves, lighter weight 304 steel, and fun laser-etched food icons to build healthy eating habits early.",
+                image: "",
+                images: [],
+                variants: [
+                    { id: "var-1", size: "Small (10\")", design: "Laser Etched", price: 699, mrp: 999, photoIndex: null },
+                    { id: "var-2", size: "Small (10\")", design: "Mirror Finish", price: 749, mrp: 1049, photoIndex: null },
+                    { id: "var-3", size: "Medium (11\")", design: "Laser Etched", price: 799, mrp: 1099, photoIndex: null },
+                    { id: "var-4", size: "Medium (11\")", design: "Mirror Finish", price: 849, mrp: 1149, photoIndex: null }
+                ],
+                svgType: "thali-jr"
+            },
+            {
+                id: "cbs-thali-med",
+                name: "CBS Smart Fitness Thali – Teen & Fit",
+                category: "Fitness Thalis",
+                tag: "Medium 12\" | Ages 13–22",
+                price: 899,
+                mrp: 1299,
+                rating: 4.8,
+                badge: "Bestseller",
+                desc: "Balanced compartment depth crafted for teenagers, students, and daily fitness enthusiasts.",
+                image: "",
+                images: [],
+                variants: [
+                    { id: "var-1", size: "Medium (12\")", design: "Mirror Finish", price: 899, mrp: 1299, photoIndex: null },
+                    { id: "var-2", size: "Medium (12\")", design: "Laser Etched", price: 949, mrp: 1349, photoIndex: null },
+                    { id: "var-3", size: "Large (13\")", design: "Mirror Finish", price: 999, mrp: 1399, photoIndex: null },
+                    { id: "var-4", size: "Large (13\")", design: "Laser Etched", price: 1049, mrp: 1449, photoIndex: null }
+                ],
+                svgType: "thali-med"
+            },
+            {
+                id: "cbs-thali-adult",
+                name: "CBS Smart Fitness Thali – Adult Pro",
+                category: "Fitness Thalis",
+                tag: "Large 14\" | Full Bhojan Thal",
+                price: 999,
+                mrp: 1499,
+                rating: 4.9,
+                badge: "Most Popular",
+                desc: "Heavy-gauge 304 stainless steel with scientifically designed portion grooves for effortless weight & diabetes management.",
+                image: "",
+                images: [],
+                variants: [
+                    { id: "var-1", size: "Medium (12\")", design: "Laser Etched", price: 999, mrp: 1499, photoIndex: null },
+                    { id: "var-2", size: "Large (14\")", design: "Laser Etched", price: 1099, mrp: 1599, photoIndex: null },
+                    { id: "var-3", size: "Large (14\")", design: "Mirror Finish", price: 1149, mrp: 1649, photoIndex: null },
+                    { id: "var-4", size: "Large (14\")", design: "Matte Satin Finish", price: 1199, mrp: 1699, photoIndex: null }
+                ],
+                svgType: "thali-pro"
+            },
+            {
+                id: "cbs-family-combo",
+                name: "CBS Family Fitness Thali Combo",
+                category: "Family Combos",
+                tag: "1 Jr + 1 Med + 2 Large",
+                price: 2999,
+                mrp: 4499,
+                rating: 5.0,
+                badge: "Save ₹1,500",
+                desc: "Complete family nutrition pack with Junior, Teen & Fit, and Adult Pro stainless steel thalis.",
+                image: "",
+                images: [],
+                variants: [
+                    { id: "var-1", size: "Pack of 4 (1 Jr + 1 Med + 2 Large)", design: "Laser Etched", price: 2999, mrp: 4499, photoIndex: null },
+                    { id: "var-2", size: "Pack of 4 (1 Jr + 1 Med + 2 Large)", design: "Mirror Finish", price: 3199, mrp: 4699, photoIndex: null },
+                    { id: "var-3", size: "Pack of 6 (2 Jr + 2 Med + 2 Large)", design: "Laser Etched", price: 4299, mrp: 6299, photoIndex: null },
+                    { id: "var-4", size: "Pack of 6 (2 Jr + 2 Med + 2 Large)", design: "Mirror Finish", price: 4499, mrp: 6499, photoIndex: null }
+                ],
+                svgType: "combo"
+            },
+            {
+                id: "cbs-dinner-set",
+                name: "CBS Royal Mirror-Finish Dinner Set",
+                category: "Kitchenware & Sets",
+                tag: "32 & 50 Pcs | Mirror & Floral",
+                price: 2499,
+                mrp: 3499,
+                rating: 4.8,
+                badge: "Gift Special",
+                desc: "Designer heavy-gauge stainless steel dining collection including plates, katoris, halwa plates, glasses & serving spoons.",
+                image: "",
+                images: [],
+                variants: [
+                    { id: "var-1", size: "32 Pcs (Serves 6)", design: "Mirror Finish", price: 2499, mrp: 3499, photoIndex: null },
+                    { id: "var-2", size: "32 Pcs (Serves 6)", design: "Laser Floral Design", price: 2699, mrp: 3699, photoIndex: null },
+                    { id: "var-3", size: "50 Pcs (Serves 8)", design: "Mirror Finish", price: 3699, mrp: 4999, photoIndex: null },
+                    { id: "var-4", size: "50 Pcs (Serves 8)", design: "Laser Floral Design", price: 3899, mrp: 5299, photoIndex: null }
+                ],
+                svgType: "dinnerset"
+            },
+            {
+                id: "cbs-triply-kadhai",
+                name: "CBS Heavy-Gauge Triply Cookware Kadhai",
+                category: "Kitchenware & Sets",
+                tag: "22 / 24 / 26 cm | Induction Base",
+                price: 1499,
+                mrp: 2099,
+                rating: 4.9,
+                badge: "New Launch",
+                desc: "3-layer encapsulated triply steel for fast, even heating with less oil and riveted stay-cool handles.",
+                image: "",
+                images: [],
+                variants: [
+                    { id: "var-1", size: "Small (22 cm / 2.2 L)", design: "Mirror Finish", price: 1499, mrp: 2099, photoIndex: null },
+                    { id: "var-2", size: "Medium (24 cm / 2.8 L)", design: "Mirror Finish", price: 1699, mrp: 2299, photoIndex: null },
+                    { id: "var-3", size: "Medium (24 cm / 2.8 L)", design: "Laser Matte Outer", price: 1799, mrp: 2399, photoIndex: null },
+                    { id: "var-4", size: "Large (26 cm / 3.2 L)", design: "Mirror Finish", price: 1899, mrp: 2599, photoIndex: null },
+                    { id: "var-5", size: "Large (26 cm / 3.2 L)", design: "Laser Matte Outer", price: 1999, mrp: 2699, photoIndex: null }
+                ],
+                svgType: "kadhai"
+            }
+        ];
+
+        /* ==========================================================================
+           2. SHARED STATE & STORAGE SYNC
+           ========================================================================== */
+        const DEFAULT_CATEGORIES = ["Fitness Thalis", "Family Combos", "Kitchenware & Sets"];
+        const DEFAULT_COUPONS = [
+            { code: "CBS10", type: "percent", value: 10, minSubtotal: 0, active: true },
+            { code: "NEW100", type: "flat", value: 100, minSubtotal: 499, active: true }
+        ];
+        let categories = JSON.parse(localStorage.getItem('cbs_categories')) || [...DEFAULT_CATEGORIES];
+        let coupons = JSON.parse(localStorage.getItem('cbs_coupons')) || JSON.parse(JSON.stringify(DEFAULT_COUPONS));
+        let products = JSON.parse(localStorage.getItem('cbs_products')) || JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+        const DEFAULT_BANNERS_DATA = { enabled: true, items: [] };
+        let settings = { ...DEFAULT_SETTINGS, ...(JSON.parse(localStorage.getItem('cbs_settings')) || {}) };
+        let bannersData = (() => {
+            try {
+                const raw = JSON.parse(localStorage.getItem('cbs_banners'));
+                if (raw && Array.isArray(raw.items)) return { enabled: raw.enabled !== false, items: raw.items };
+            } catch (e) {}
+            return { enabled: true, items: [] };
+        })();
+        let currentBannerImageData = '';
+        let productImagesList = [];
+        let productVariantsList = [];
+        let resetConfirmPending = false;
+
+        function getProductImages(p) {
+            if (!p) return [];
+            if (Array.isArray(p.images) && p.images.length > 0) return p.images;
+            if (p.image) return [p.image];
+            return [];
+        }
+
+        let fbApp = null;
+        let fbAuth = null;
+        let fbDb = null;
+        let firebaseCloudActive = false;
+
+        function initAdminFirebase() {
+            if (typeof window.isCbsFirebaseConfigured !== 'function' || !window.isCbsFirebaseConfigured()) {
+                firebaseCloudActive = false;
+                return false;
+            }
+            if (typeof firebase === 'undefined') {
+                firebaseCloudActive = false;
+                return false;
+            }
+            try {
+                fbApp = firebase.apps.length ? firebase.app() : firebase.initializeApp(window.CBS_FIREBASE_CONFIG);
+                fbAuth = firebase.auth();
+                fbDb = firebase.firestore();
+                firebaseCloudActive = true;
+                return true;
+            } catch (err) {
+                console.error('Firebase init error:', err);
+                firebaseCloudActive = false;
+                return false;
+            }
+        }
+
+        function setCloudSyncIndicator(state, text) {
+            const badge = document.getElementById('cloud-sync-badge');
+            const dot = document.getElementById('cloud-sync-dot');
+            const lbl = document.getElementById('cloud-sync-text');
+            if (!badge || !dot || !lbl) return;
+            lbl.textContent = text;
+            if (state === 'live') {
+                badge.className = 'hidden sm:inline-flex items-center gap-1.5 text-emerald-400 font-bold flex-shrink-0';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse';
+            } else if (state === 'saving') {
+                badge.className = 'hidden sm:inline-flex items-center gap-1.5 text-sky-300 font-bold flex-shrink-0';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-sky-300 animate-ping';
+            } else if (state === 'error') {
+                badge.className = 'hidden sm:inline-flex items-center gap-1.5 text-red-400 font-bold flex-shrink-0';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-red-400';
+            } else {
+                badge.className = 'hidden sm:inline-flex items-center gap-1.5 text-amber-300 font-bold flex-shrink-0';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-300 animate-pulse';
+            }
+        }
+
+        function handleFirestoreError(err, actionLabel = 'save') {
+            console.error('Firestore error:', err);
+            setCloudSyncIndicator('error', 'Cloud Sync Error');
+            if (err && err.code === 'permission-denied') {
+                showToast("Firebase Permission Denied! Check your email in Firestore Security Rules.", "error");
+            } else if (err && String(err.message || '').toLowerCase().includes('size')) {
+                showToast("Photo size too large for cloud doc. Try uploading fewer or smaller photos.", "error");
+            } else {
+                showToast(`Cloud ${actionLabel} failed: ${err?.message || 'Check internet connection'}`, "error");
+            }
+        }
+
+        async function syncMetaToCloud() {
+            if (!firebaseCloudActive || !fbDb || !fbAuth?.currentUser) return true;
+            setCloudSyncIndicator('saving', 'Syncing to Cloud...');
+            try {
+                await fbDb.collection('cbs_meta').doc('store_config').set({
+                    settings,
+                    categories,
+                    coupons,
+                    bannersEnabled: bannersData.enabled !== false,
+                    updatedAt: Date.now()
+                }, { merge: true });
+                setCloudSyncIndicator('live', 'Firebase Cloud Live');
+                return true;
+            } catch (err) {
+                handleFirestoreError(err, 'settings sync');
+                return false;
+            }
+        }
+
+        async function syncSingleProductToCloud(prodObj) {
+            if (!firebaseCloudActive || !fbDb || !fbAuth?.currentUser || !prodObj?.id) return true;
+            setCloudSyncIndicator('saving', 'Publishing Product...');
+            try {
+                const sortIdx = products.findIndex(p => p.id === prodObj.id);
+                await fbDb.collection('cbs_products').doc(prodObj.id).set({
+                    ...prodObj,
+                    sortOrder: sortIdx === -1 ? 0 : sortIdx,
+                    updatedAt: Date.now()
+                });
+                // Update sort orders if newly prepended
+                const batch = fbDb.batch();
+                products.forEach((p, i) => {
+                    if (p.id !== prodObj.id) {
+                        batch.set(fbDb.collection('cbs_products').doc(p.id), { sortOrder: i }, { merge: true });
+                    }
+                });
+                await batch.commit();
+                setCloudSyncIndicator('live', 'Firebase Cloud Live');
+                return true;
+            } catch (err) {
+                handleFirestoreError(err, 'product save');
+                return false;
+            }
+        }
+
+        async function deleteSingleProductFromCloud(productId) {
+            if (!firebaseCloudActive || !fbDb || !fbAuth?.currentUser || !productId) return true;
+            setCloudSyncIndicator('saving', 'Removing Product...');
+            try {
+                await fbDb.collection('cbs_products').doc(productId).delete();
+                setCloudSyncIndicator('live', 'Firebase Cloud Live');
+                return true;
+            } catch (err) {
+                handleFirestoreError(err, 'product delete');
+                return false;
+            }
+        }
+
+        async function syncSingleBannerToCloud(bannerObj) {
+            if (!firebaseCloudActive || !fbDb || !fbAuth?.currentUser || !bannerObj?.id) return true;
+            setCloudSyncIndicator('saving', 'Publishing Banner...');
+            try {
+                const sortIdx = bannersData.items.findIndex(b => b.id === bannerObj.id);
+                await fbDb.collection('cbs_banners').doc(bannerObj.id).set({
+                    ...bannerObj,
+                    sortOrder: sortIdx === -1 ? 0 : sortIdx,
+                    updatedAt: Date.now()
+                });
+                await syncMetaToCloud();
+                setCloudSyncIndicator('live', 'Firebase Cloud Live');
+                return true;
+            } catch (err) {
+                handleFirestoreError(err, 'banner save');
+                return false;
+            }
+        }
+
+        async function deleteSingleBannerFromCloud(bannerId) {
+            if (!firebaseCloudActive || !fbDb || !fbAuth?.currentUser || !bannerId) return true;
+            setCloudSyncIndicator('saving', 'Removing Banner...');
+            try {
+                await fbDb.collection('cbs_banners').doc(bannerId).delete();
+                setCloudSyncIndicator('live', 'Firebase Cloud Live');
+                return true;
+            } catch (err) {
+                handleFirestoreError(err, 'banner delete');
+                return false;
+            }
+        }
+
+        async function syncFullCatalogToCloud() {
+            if (!firebaseCloudActive || !fbDb || !fbAuth?.currentUser) return false;
+            setCloudSyncIndicator('saving', 'Syncing All Data...');
+            try {
+                // 1. Save meta config
+                await fbDb.collection('cbs_meta').doc('store_config').set({
+                    settings,
+                    categories,
+                    coupons,
+                    bannersEnabled: bannersData.enabled !== false,
+                    updatedAt: Date.now()
+                });
+
+                // 2. Replace products collection cleanly
+                const existingProds = await fbDb.collection('cbs_products').get();
+                const currentProdIds = new Set(products.map(p => p.id));
+                for (const d of existingProds.docs) {
+                    if (!currentProdIds.has(d.id)) {
+                        await fbDb.collection('cbs_products').doc(d.id).delete();
+                    }
+                }
+                for (let i = 0; i < products.length; i++) {
+                    const p = products[i];
+                    await fbDb.collection('cbs_products').doc(p.id).set({
+                        ...p,
+                        sortOrder: i,
+                        updatedAt: Date.now()
+                    });
+                }
+
+                // 3. Replace banners collection cleanly
+                const existingBanners = await fbDb.collection('cbs_banners').get();
+                const currentBannerIds = new Set((bannersData.items || []).map(b => b.id));
+                for (const d of existingBanners.docs) {
+                    if (!currentBannerIds.has(d.id)) {
+                        await fbDb.collection('cbs_banners').doc(d.id).delete();
+                    }
+                }
+                for (let i = 0; i < (bannersData.items || []).length; i++) {
+                    const b = bannersData.items[i];
+                    await fbDb.collection('cbs_banners').doc(b.id).set({
+                        ...b,
+                        sortOrder: i,
+                        updatedAt: Date.now()
+                    });
+                }
+
+                setCloudSyncIndicator('live', 'Firebase Cloud Live');
+                return true;
+            } catch (err) {
+                handleFirestoreError(err, 'full cloud sync');
+                return false;
+            }
+        }
+
+        async function forcePushAllToCloud() {
+            const ok = await syncFullCatalogToCloud();
+            if (ok) {
+                showToast("All products, banners, coupons & settings synced live to Firebase Cloud!");
+            }
+        }
+
+        async function loadAllFromCloudOrSeed() {
+            if (!firebaseCloudActive || !fbDb || !fbAuth?.currentUser) return;
+            setCloudSyncIndicator('saving', 'Loading Cloud Data...');
+            try {
+                const [metaDoc, prodSnap, bannerSnap] = await Promise.all([
+                    fbDb.collection('cbs_meta').doc('store_config').get(),
+                    fbDb.collection('cbs_products').get(),
+                    fbDb.collection('cbs_banners').get()
+                ]);
+
+                if (!metaDoc.exists && prodSnap.empty) {
+                    // Brand-new Firestore database: seed current local/default catalog automatically
+                    const seeded = await syncFullCatalogToCloud();
+                    if (seeded) {
+                        showToast("Connected to Firebase! Initial CBS catalog uploaded live to cloud.");
+                    }
+                    return;
+                }
+
+                if (metaDoc.exists) {
+                    const m = metaDoc.data() || {};
+                    if (m.settings) settings = { ...DEFAULT_SETTINGS, ...m.settings };
+                    if (Array.isArray(m.categories)) categories = m.categories;
+                    if (Array.isArray(m.coupons)) coupons = m.coupons;
+                    bannersData.enabled = m.bannersEnabled !== false;
+                }
+
+                products = prodSnap.docs
+                    .map(d => ({ ...d.data(), id: d.id }))
+                    .sort((a, b) => (Number(a.sortOrder ?? 9999) - Number(b.sortOrder ?? 9999)));
+
+                bannersData.items = bannerSnap.docs
+                    .map(d => ({ ...d.data(), id: d.id }))
+                    .sort((a, b) => (Number(a.sortOrder ?? 9999) - Number(b.sortOrder ?? 9999)));
+
+                persistLocalCacheOnly();
+                renderCategorySelect();
+                renderCategoriesList();
+                renderCouponsList();
+                renderBannersManager();
+                renderAdminProductList();
+                setCloudSyncIndicator('live', 'Firebase Cloud Live');
+            } catch (err) {
+                handleFirestoreError(err, 'load');
+            }
+        }
+
+        function persistLocalCacheOnly() {
+            try {
+                localStorage.setItem('cbs_categories', JSON.stringify(categories));
+                localStorage.setItem('cbs_coupons', JSON.stringify(coupons));
+                localStorage.setItem('cbs_products', JSON.stringify(products));
+                localStorage.setItem('cbs_settings', JSON.stringify(settings));
+                localStorage.setItem('cbs_banners', JSON.stringify(bannersData));
+                updateStats();
+                return true;
+            } catch (err) {
+                console.warn('Local cache quota warning:', err);
+                updateStats();
+                return firebaseCloudActive;
+            }
+        }
+
+        function persistState() {
+            return persistLocalCacheOnly();
+        }
+
+        function updateStats() {
+            document.getElementById('stat-total').textContent = products.length;
+            document.getElementById('stat-thalis').textContent = products.filter(p => p.category === 'Fitness Thalis').length;
+            document.getElementById('stat-combos').textContent = products.filter(p => p.category === 'Family Combos').length;
+            document.getElementById('stat-kitchenware').textContent = products.filter(p => p.category !== 'Fitness Thalis' && p.category !== 'Family Combos').length;
+        }
+
+        function getThumbnailSVG(type) {
+            return `<svg viewBox="0 0 60 60" class="w-10 h-10" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="30" cy="30" r="24" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/>
+                <circle cx="30" cy="30" r="18" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+                <text x="30" y="33" text-anchor="middle" fill="#E62E2D" font-size="9" font-weight="800">CBS</text>
+            </svg>`;
+        }
+
+        /* ==========================================================================
+           3. ADMIN TABS, CATEGORIES & PRODUCT LIST
+           ========================================================================== */
+        function escapeHtml(str) {
+            return String(str == null ? '' : str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function sanitizeImageUrl(url) {
+            const raw = String(url || '').trim();
+            if (!raw) return '';
+            if (/^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[a-zA-Z0-9+/=\s]+$/i.test(raw)) {
+                return raw;
+            }
+            if (/^https?:\/\//i.test(raw)) {
+                try {
+                    const parsed = new URL(raw);
+                    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href;
+                } catch (e) {
+                    return '';
+                }
+            }
+            if (/^(?:\.?\/)?[a-zA-Z0-9_\-./]+\.(?:png|jpe?g|webp|gif)$/i.test(raw) && !raw.includes('..')) {
+                return raw;
+            }
+            return '';
+        }
+
+        function renderCategorySelect(selectedValue = '') {
+            const select = document.getElementById('prod-category');
+            if (!select) return;
+            const list = [...categories];
+            if (selectedValue && !list.includes(selectedValue)) {
+                list.push(selectedValue);
+            }
+            if (list.length === 0) {
+                select.innerHTML = `<option value="">-- Add a category first --</option>`;
+                return;
+            }
+            select.innerHTML = list.map(cat => {
+                const safe = escapeHtml(cat);
+                return `<option value="${safe}">${safe}</option>`;
+            }).join('');
+            if (selectedValue && list.includes(selectedValue)) {
+                select.value = selectedValue;
+            }
+        }
+
+        function renderCategoriesList() {
+            const container = document.getElementById('admin-categories-list');
+            const countEl = document.getElementById('category-total-count');
+            if (!container) return;
+
+            if (countEl) {
+                countEl.textContent = `${categories.length} Categor${categories.length === 1 ? 'y' : 'ies'}`;
+            }
+
+            if (categories.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 bg-gray-50 rounded-xl border border-dashed border-gray-300 text-xs text-gray-500">
+                        No categories saved yet. Type a category name above and click <strong>Add Category</strong>.
+                    </div>`;
+                return;
+            }
+
+            container.innerHTML = categories.map((cat, idx) => {
+                const prodCount = products.filter(p => p.category === cat).length;
+                return `
+                <div class="flex items-center justify-between gap-3 p-3.5 bg-white hover:bg-red-50/30 rounded-xl border border-gray-200 transition-colors">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-9 h-9 rounded-full bg-red-50 text-cbsRed border border-red-100 flex items-center justify-center flex-shrink-0 text-xs">
+                            <i class="fa-solid fa-tag"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="font-bold text-sm text-cbsCharcoal truncate">${escapeHtml(cat)}</div>
+                            <div class="text-[11px] text-gray-500">${prodCount} product${prodCount === 1 ? '' : 's'} in this category</div>
+                        </div>
+                    </div>
+                    <button type="button" onclick="deleteCategory(${idx})" title="Delete Category" class="w-8 h-8 rounded-full bg-red-50 border border-red-200 hover:bg-cbsRed hover:border-cbsRed hover:text-white text-cbsRed flex items-center justify-center text-xs transition-all cursor-pointer flex-shrink-0">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>`;
+            }).join('');
+        }
+
+        function addCategoryName(rawName) {
+            const name = (rawName || '').trim();
+            if (!name) {
+                showToast("Please enter a category name.", "error");
+                return false;
+            }
+            const exists = categories.some(c => c.toLowerCase() === name.toLowerCase());
+            if (exists) {
+                showToast(`Category "${name}" already exists!`, "error");
+                return false;
+            }
+            categories.push(name);
+            if (persistState()) {
+                renderCategorySelect(name);
+                renderCategoriesList();
+                syncMetaToCloud();
+                showToast(firebaseCloudActive ? `Category "${name}" saved live to cloud!` : `Category "${name}" saved!`);
+                return true;
+            }
+            return false;
+        }
+
+        function addCategoryFromTab(event) {
+            event.preventDefault();
+            const input = document.getElementById('new-category-input');
+            if (addCategoryName(input.value)) {
+                input.value = '';
+            }
+        }
+
+        function toggleQuickCategoryInput() {
+            const box = document.getElementById('quick-category-box');
+            const input = document.getElementById('quick-category-input');
+            if (!box) return;
+            box.classList.toggle('hidden');
+            if (!box.classList.contains('hidden') && input) {
+                input.focus();
+            }
+        }
+
+        function addQuickCategory() {
+            const input = document.getElementById('quick-category-input');
+            if (!input) return;
+            if (addCategoryName(input.value)) {
+                input.value = '';
+                document.getElementById('quick-category-box').classList.add('hidden');
+            }
+        }
+
+        function deleteCategory(index) {
+            if (index < 0 || index >= categories.length) return;
+            const removed = categories.splice(index, 1)[0];
+            if (persistState()) {
+                renderCategorySelect();
+                renderCategoriesList();
+                syncMetaToCloud();
+                showToast(`Category "${removed}" deleted.`);
+            }
+        }
+
+        function renderCouponsList() {
+            const container = document.getElementById('admin-coupons-list');
+            const countEl = document.getElementById('coupon-total-count');
+            if (!container) return;
+
+            if (countEl) {
+                countEl.textContent = `${coupons.length} Coupon${coupons.length === 1 ? '' : 's'}`;
+            }
+
+            if (coupons.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 bg-gray-50 rounded-xl border border-dashed border-gray-300 text-xs text-gray-500">
+                        No coupons created yet. Add a custom coupon code above to publish it to your store.
+                    </div>`;
+                return;
+            }
+
+            container.innerHTML = coupons.map((c, idx) => {
+                const isActive = c.active !== false;
+                const offerLabel = c.type === 'percent'
+                    ? `${Number(c.value)}% OFF`
+                    : `₹${Number(c.value).toLocaleString('en-IN')} OFF`;
+                const minLabel = Number(c.minSubtotal) > 0
+                    ? `Min Order: ₹${Number(c.minSubtotal).toLocaleString('en-IN')}`
+                    : 'No minimum order';
+                return `
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-white hover:bg-red-50/30 rounded-xl border border-gray-200 transition-colors">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-9 h-9 rounded-full ${isActive ? 'bg-red-50 text-cbsRed border border-red-100' : 'bg-gray-100 text-gray-400 border border-gray-200'} flex items-center justify-center flex-shrink-0 text-sm">
+                            <i class="fa-solid fa-ticket"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="font-extrabold text-sm tracking-wider text-cbsCharcoal">${escapeHtml(c.code)}</span>
+                                <span class="text-[11px] font-extrabold bg-red-100 text-cbsRed px-2 py-0.5 rounded-md">${offerLabel}</span>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-200 text-gray-600'}">${isActive ? 'Active' : 'Paused'}</span>
+                            </div>
+                            <div class="text-xs text-gray-500 mt-0.5">${minLabel} • Valid 1 time per Customer ID</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 self-end sm:self-center flex-shrink-0">
+                        <button type="button" onclick="toggleCouponStatus(${idx})" class="inline-flex items-center gap-1.5 px-3 h-8 rounded-full text-xs font-bold border transition-all cursor-pointer ${isActive ? 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100' : 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'}">
+                            <i class="fa-solid ${isActive ? 'fa-pause' : 'fa-play'} text-[10px]"></i> ${isActive ? 'Pause' : 'Activate'}
+                        </button>
+                        <button type="button" onclick="deleteCoupon(${idx})" title="Delete Coupon" class="w-8 h-8 rounded-full bg-red-50 border border-red-200 hover:bg-cbsRed hover:border-cbsRed hover:text-white text-cbsRed flex items-center justify-center text-xs transition-all cursor-pointer">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function addCouponFromTab(event) {
+            event.preventDefault();
+            const codeEl = document.getElementById('new-coupon-code');
+            const typeEl = document.getElementById('new-coupon-type');
+            const valEl = document.getElementById('new-coupon-value');
+            const minEl = document.getElementById('new-coupon-min');
+
+            const code = (codeEl.value || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+            const type = typeEl.value === 'flat' ? 'flat' : 'percent';
+            const value = Number(valEl.value);
+            const minSubtotal = Math.max(0, Number(minEl.value) || 0);
+
+            if (!code || code.length < 3) {
+                showToast("Coupon code must be at least 3 letters/numbers.", "error");
+                return;
+            }
+            if (isNaN(value) || value <= 0) {
+                showToast("Please enter a valid discount value.", "error");
+                return;
+            }
+            if (type === 'percent' && value > 90) {
+                showToast("Percentage discount cannot exceed 90%.", "error");
+                return;
+            }
+            if (coupons.some(c => c.code.toUpperCase() === code)) {
+                showToast(`Coupon "${code}" already exists! Delete it first to recreate.`, "error");
+                return;
+            }
+
+            coupons.unshift({
+                code,
+                type,
+                value,
+                minSubtotal,
+                active: true
+            });
+
+            if (persistState()) {
+                document.getElementById('coupon-create-form').reset();
+                document.getElementById('new-coupon-min').value = '0';
+                renderCouponsList();
+                syncMetaToCloud();
+                showToast(firebaseCloudActive ? `Coupon "${code}" published LIVE to all customers!` : `Coupon "${code}" published to Main Store!`);
+            }
+        }
+
+        function toggleCouponStatus(index) {
+            if (index < 0 || index >= coupons.length) return;
+            coupons[index].active = coupons[index].active === false ? true : false;
+            if (persistState()) {
+                renderCouponsList();
+                syncMetaToCloud();
+                showToast(`Coupon "${coupons[index].code}" ${coupons[index].active ? 'activated' : 'paused'}.`);
+            }
+        }
+
+        function deleteCoupon(index) {
+            if (index < 0 || index >= coupons.length) return;
+            const removed = coupons.splice(index, 1)[0];
+            if (persistState()) {
+                renderCouponsList();
+                syncMetaToCloud();
+                showToast(`Coupon "${removed.code}" deleted from Main Store.`);
+            }
+        }
+
+        /* ==========================================================================
+           3B. OFFER / SALE BANNER MANAGER
+           ========================================================================== */
+        function renderBannerCategoryDropdown(selectedCat = '') {
+            const sel = document.getElementById('banner-action-category');
+            if (!sel) return;
+            const list = [...categories];
+            if (selectedCat && !list.includes(selectedCat)) list.push(selectedCat);
+            sel.innerHTML = list.length
+                ? list.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')
+                : `<option value="">No categories available</option>`;
+            if (selectedCat) sel.value = selectedCat;
+        }
+
+        function toggleBannerActionCategory() {
+            const type = document.getElementById('banner-action-type')?.value || 'catalog';
+            const wrap = document.getElementById('banner-action-cat-wrap');
+            if (!wrap) return;
+            wrap.classList.toggle('hidden', type !== 'category');
+            if (type === 'category') renderBannerCategoryDropdown();
+        }
+
+        function compressBannerImageFile(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const img = new Image();
+                    img.onload = function() {
+                        try {
+                            const maxW = 1280;
+                            const maxH = 540;
+                            let width = img.width;
+                            let height = img.height;
+                            const ratio = Math.min(maxW / width, maxH / height, 1);
+                            width = Math.round(width * ratio);
+                            height = Math.round(height * ratio);
+
+                            const canvas = document.createElement('canvas');
+                            canvas.width = width;
+                            canvas.height = height;
+                            const ctx = canvas.getContext('2d');
+                            ctx.fillStyle = '#FFFFFF';
+                            ctx.fillRect(0, 0, width, height);
+                            ctx.drawImage(img, 0, 0, width, height);
+                            resolve(canvas.toDataURL('image/jpeg', 0.78));
+                        } catch (err) {
+                            reject(err);
+                        }
+                    };
+                    img.onerror = () => reject(new Error('Invalid image'));
+                    img.src = e.target.result;
+                };
+                reader.onerror = () => reject(new Error('Failed to read file'));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function handleBannerImageUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            try {
+                currentBannerImageData = await compressBannerImageFile(file);
+                document.getElementById('banner-image-url').value = '';
+                document.getElementById('btn-clear-banner-img')?.classList.remove('hidden');
+                renderBannerLivePreview();
+                showToast("Banner photo loaded! Check live preview below.");
+            } catch (err) {
+                console.error(err);
+                showToast("Could not load banner photo. Please try another image.", "error");
+            }
+            event.target.value = '';
+        }
+
+        function onBannerUrlInput() {
+            const url = (document.getElementById('banner-image-url')?.value || '').trim();
+            if (url) {
+                const safeUrl = sanitizeImageUrl(url);
+                if (!safeUrl) {
+                    currentBannerImageData = '';
+                    document.getElementById('btn-clear-banner-img')?.classList.add('hidden');
+                    renderBannerLivePreview();
+                    return;
+                }
+                currentBannerImageData = safeUrl;
+                document.getElementById('btn-clear-banner-img')?.classList.remove('hidden');
+            } else {
+                currentBannerImageData = '';
+                document.getElementById('btn-clear-banner-img')?.classList.add('hidden');
+            }
+            renderBannerLivePreview();
+        }
+
+        function clearBannerImageInput() {
+            currentBannerImageData = '';
+            const f = document.getElementById('banner-image-file');
+            const u = document.getElementById('banner-image-url');
+            if (f) f.value = '';
+            if (u) u.value = '';
+            document.getElementById('btn-clear-banner-img')?.classList.add('hidden');
+            renderBannerLivePreview();
+        }
+
+        function buildBannerPreviewMarkup(b) {
+            const hasImage = !!(b.image && b.image.trim());
+            const hasText = !!(b.badge || b.title || b.subtitle || b.buttonText);
+            const themeGrad = b.theme === 'dark'
+                ? 'from-cbsDark via-cbsCharcoal to-zinc-800'
+                : b.theme === 'gold'
+                    ? 'from-amber-700 via-amber-600 to-yellow-600'
+                    : 'from-cbsRedDark via-cbsRed to-red-600';
+
+            if (hasImage && !hasText) {
+                return `<img src="${escapeHtml(b.image)}" alt="Sale Banner" class="w-full max-h-[260px] object-cover block">`;
+            }
+
+            if (hasImage && hasText) {
+                return `
+                <div class="relative min-h-[190px] sm:min-h-[230px] flex items-center overflow-hidden bg-cbsCharcoal">
+                    <img src="${escapeHtml(b.image)}" alt="${escapeHtml(b.title || 'Offer Banner')}" class="absolute inset-0 w-full h-full object-cover">
+                    <div class="absolute inset-0 bg-gradient-to-r from-black/80 via-black/50 to-black/15"></div>
+                    <div class="relative z-10 p-5 sm:p-7 max-w-xl text-white space-y-2">
+                        ${b.badge ? `<span class="inline-flex items-center gap-1.5 bg-cbsRed text-white text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full shadow">${escapeHtml(b.badge)}</span>` : ''}
+                        ${b.title ? `<div class="text-xl sm:text-2xl font-extrabold leading-tight">${escapeHtml(b.title)}</div>` : ''}
+                        ${b.subtitle ? `<div class="text-xs sm:text-sm text-gray-200">${escapeHtml(b.subtitle)}</div>` : ''}
+                        ${b.buttonText ? `<div class="pt-1"><span class="inline-flex items-center gap-1.5 bg-white text-cbsCharcoal text-xs font-extrabold px-4 py-2 rounded-full shadow">${escapeHtml(b.buttonText)} <i class="fa-solid fa-arrow-right text-[10px] text-cbsRed"></i></span></div>` : ''}
+                    </div>
+                </div>`;
+            }
+
+            return `
+            <div class="relative bg-gradient-to-r ${themeGrad} text-white p-5 sm:p-7 overflow-hidden">
+                <div class="absolute -right-10 -top-10 w-44 h-44 rounded-full bg-white/10 blur-2xl pointer-events-none"></div>
+                <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="space-y-1.5 max-w-xl">
+                        ${b.badge ? `<span class="inline-flex items-center gap-1.5 bg-white/20 border border-white/30 text-white text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full">${escapeHtml(b.badge)}</span>` : ''}
+                        ${b.title ? `<div class="text-xl sm:text-2xl font-extrabold leading-tight">${escapeHtml(b.title)}</div>` : ''}
+                        ${b.subtitle ? `<div class="text-xs sm:text-sm text-white/90">${escapeHtml(b.subtitle)}</div>` : ''}
+                    </div>
+                    ${b.buttonText ? `<span class="inline-flex items-center gap-1.5 bg-white text-cbsCharcoal text-xs font-extrabold px-5 py-2.5 rounded-full shadow self-start sm:self-center flex-shrink-0">${escapeHtml(b.buttonText)} <i class="fa-solid fa-arrow-right text-[10px] text-cbsRed"></i></span>` : ''}
+                </div>
+            </div>`;
+        }
+
+        function renderBannerLivePreview() {
+            const wrap = document.getElementById('banner-live-preview-wrap');
+            const box = document.getElementById('banner-live-preview');
+            if (!wrap || !box) return;
+
+            const draft = {
+                image: currentBannerImageData || (document.getElementById('banner-image-url')?.value || '').trim(),
+                badge: (document.getElementById('banner-badge')?.value || '').trim(),
+                title: (document.getElementById('banner-title')?.value || '').trim(),
+                subtitle: (document.getElementById('banner-subtitle')?.value || '').trim(),
+                buttonText: (document.getElementById('banner-btn-text')?.value || '').trim(),
+                theme: document.getElementById('banner-theme')?.value || 'red'
+            };
+
+            if (!draft.image && !draft.title && !draft.badge && !draft.subtitle) {
+                wrap.classList.add('hidden');
+                box.innerHTML = '';
+                return;
+            }
+
+            wrap.classList.remove('hidden');
+            box.innerHTML = buildBannerPreviewMarkup(draft);
+        }
+
+        function resetBannerForm() {
+            document.getElementById('banner-form')?.reset();
+            document.getElementById('edit-banner-id').value = '';
+            currentBannerImageData = '';
+            document.getElementById('btn-clear-banner-img')?.classList.add('hidden');
+            document.getElementById('btn-cancel-banner-edit')?.classList.add('hidden');
+            document.getElementById('banner-action-cat-wrap')?.classList.add('hidden');
+            document.getElementById('banner-form-heading').innerHTML = `
+                <span class="w-6 h-6 rounded-full bg-red-100 text-cbsRed flex items-center justify-center text-[11px]"><i class="fa-solid fa-plus"></i></span>
+                <span>Add New Offer / Sale Banner</span>`;
+            document.getElementById('btn-save-banner-label').textContent = 'Save & Publish Banner';
+            renderBannerLivePreview();
+        }
+
+        function saveBannerForm(event) {
+            event.preventDefault();
+            const editId = document.getElementById('edit-banner-id').value;
+            const urlVal = (document.getElementById('banner-image-url')?.value || '').trim();
+            const rawImg = currentBannerImageData || urlVal;
+            const image = rawImg ? sanitizeImageUrl(rawImg) : '';
+            if (rawImg && !image) {
+                showToast("Unsafe banner image URL blocked! Please use a valid https:// image link.", "error");
+                return;
+            }
+            const badge = (document.getElementById('banner-badge')?.value || '').trim();
+            const title = (document.getElementById('banner-title')?.value || '').trim();
+            const subtitle = (document.getElementById('banner-subtitle')?.value || '').trim();
+            const buttonText = (document.getElementById('banner-btn-text')?.value || '').trim();
+            const theme = document.getElementById('banner-theme')?.value || 'red';
+            const actionType = document.getElementById('banner-action-type')?.value || 'catalog';
+            const actionTarget = actionType === 'category' ? (document.getElementById('banner-action-category')?.value || '') : '';
+
+            if (!image && !title) {
+                showToast("Please upload a Banner Image OR enter a Main Headline.", "error");
+                return;
+            }
+
+            const bannerObj = {
+                id: editId || ('bnr-' + Date.now()),
+                image,
+                badge,
+                title,
+                subtitle,
+                buttonText,
+                theme,
+                actionType,
+                actionTarget,
+                active: true
+            };
+
+            if (editId) {
+                const idx = bannersData.items.findIndex(b => b.id === editId);
+                if (idx !== -1) {
+                    bannerObj.active = bannersData.items[idx].active !== false;
+                    bannersData.items[idx] = bannerObj;
+                }
+            } else {
+                bannersData.items.unshift(bannerObj);
+                bannersData.enabled = true;
+            }
+
+            if (persistState()) {
+                resetBannerForm();
+                renderBannersManager();
+                syncSingleBannerToCloud(bannerObj).then((ok) => {
+                    if (ok) showToast(editId ? "Offer Banner updated LIVE on Main Store!" : "Offer Banner published LIVE on Main Store!");
+                });
+            }
+        }
+
+        function editBanner(index) {
+            const b = bannersData.items[index];
+            if (!b) return;
+            document.getElementById('edit-banner-id').value = b.id;
+            currentBannerImageData = b.image || '';
+            const urlInput = document.getElementById('banner-image-url');
+            if (urlInput) urlInput.value = (b.image && !b.image.startsWith('data:')) ? b.image : '';
+            document.getElementById('btn-clear-banner-img')?.classList.toggle('hidden', !b.image);
+            document.getElementById('banner-badge').value = b.badge || '';
+            document.getElementById('banner-title').value = b.title || '';
+            document.getElementById('banner-subtitle').value = b.subtitle || '';
+            document.getElementById('banner-btn-text').value = b.buttonText || '';
+            document.getElementById('banner-theme').value = b.theme || 'red';
+            document.getElementById('banner-action-type').value = b.actionType || 'catalog';
+            toggleBannerActionCategory();
+            if (b.actionType === 'category') renderBannerCategoryDropdown(b.actionTarget || '');
+
+            document.getElementById('btn-cancel-banner-edit')?.classList.remove('hidden');
+            document.getElementById('banner-form-heading').innerHTML = `
+                <span class="w-6 h-6 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-[11px]"><i class="fa-solid fa-pen"></i></span>
+                <span>Edit Offer Banner</span>`;
+            document.getElementById('btn-save-banner-label').textContent = 'Update Banner';
+            renderBannerLivePreview();
+            document.getElementById('banner-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function toggleBannerItemStatus(index) {
+            const b = bannersData.items[index];
+            if (!b) return;
+            b.active = b.active === false ? true : false;
+            if (persistState()) {
+                renderBannersManager();
+                syncSingleBannerToCloud(b).then((ok) => {
+                    if (ok) showToast(b.active ? "Banner activated LIVE on Main Store!" : "Banner hidden from Main Store.");
+                });
+            }
+        }
+
+        function deleteBannerItem(index) {
+            if (index < 0 || index >= bannersData.items.length) return;
+            const removed = bannersData.items.splice(index, 1)[0];
+            if (document.getElementById('edit-banner-id').value === removed.id) {
+                resetBannerForm();
+            }
+            if (persistState()) {
+                renderBannersManager();
+                deleteSingleBannerFromCloud(removed.id).then((ok) => {
+                    if (ok) showToast("Banner removed! Main Store updated live.");
+                });
+            }
+        }
+
+        function toggleMasterBannerVisibility() {
+            bannersData.enabled = bannersData.enabled === false ? true : false;
+            if (persistState()) {
+                renderBannersManager();
+                syncMetaToCloud().then((ok) => {
+                    if (ok) showToast(bannersData.enabled
+                        ? "Offer Banners turned ON live for Main Store!"
+                        : "Offer Banners hidden! Main Store now looks normal for everyone.");
+                });
+            }
+        }
+
+        function clearAllBanners() {
+            bannersData.items = [];
+            resetBannerForm();
+            if (persistState()) {
+                renderBannersManager();
+                syncFullCatalogToCloud().then((ok) => {
+                    if (ok || !firebaseCloudActive) showToast("All banners removed! Main Store is back to normal.");
+                });
+            }
+        }
+
+        function renderBannersManager() {
+            renderBannerCategoryDropdown();
+            const listEl = document.getElementById('admin-banners-list');
+            const countEl = document.getElementById('banner-total-count');
+            const clearAllBtn = document.getElementById('btn-clear-all-banners');
+            const masterCard = document.getElementById('banner-master-card');
+            const masterIcon = document.getElementById('banner-master-icon');
+            const masterPill = document.getElementById('banner-master-status-pill');
+            const masterDesc = document.getElementById('banner-master-desc');
+            const masterBtn = document.getElementById('btn-toggle-master-banner');
+            const masterBtnLabel = document.getElementById('btn-toggle-master-label');
+
+            const items = Array.isArray(bannersData.items) ? bannersData.items : [];
+            const activeCount = items.filter(b => b && b.active !== false).length;
+            const isShowingLive = bannersData.enabled !== false && activeCount > 0;
+
+            if (countEl) countEl.textContent = items.length;
+            if (clearAllBtn) clearAllBtn.classList.toggle('hidden', items.length === 0);
+
+            if (masterCard && masterIcon && masterPill && masterDesc && masterBtn && masterBtnLabel) {
+                if (isShowingLive) {
+                    masterCard.className = 'p-4 sm:p-5 rounded-2xl border border-emerald-200 bg-emerald-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4';
+                    masterIcon.className = 'w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200 flex items-center justify-center text-sm flex-shrink-0';
+                    masterIcon.innerHTML = '<i class="fa-solid fa-eye"></i>';
+                    masterPill.className = 'text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white';
+                    masterPill.textContent = `LIVE (${activeCount} Active Banner${activeCount > 1 ? 's' : ''})`;
+                    masterDesc.textContent = activeCount > 1
+                        ? 'Multiple active banners are auto-sliding at the top of your main store.'
+                        : 'Your offer banner is live on the main store. Turn OFF anytime when sale ends.';
+                    masterBtn.className = 'inline-flex items-center gap-1.5 px-4 h-9 rounded-full text-xs font-bold shadow-sm transition-all cursor-pointer bg-cbsCharcoal hover:bg-cbsRed text-white whitespace-nowrap';
+                    masterBtnLabel.textContent = 'Turn OFF (Normal Site)';
+                } else if (bannersData.enabled === false && items.length > 0) {
+                    masterCard.className = 'p-4 sm:p-5 rounded-2xl border border-amber-200 bg-amber-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4';
+                    masterIcon.className = 'w-10 h-10 rounded-full bg-amber-100 text-amber-700 border border-amber-200 flex items-center justify-center text-sm flex-shrink-0';
+                    masterIcon.innerHTML = '<i class="fa-solid fa-eye-slash"></i>';
+                    masterPill.className = 'text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-200 text-amber-900';
+                    masterPill.textContent = 'HIDDEN — Normal Storefront Active';
+                    masterDesc.textContent = 'All banners are hidden so your site looks normal. Click Turn ON whenever your next sale starts.';
+                    masterBtn.className = 'inline-flex items-center gap-1.5 px-4 h-9 rounded-full text-xs font-bold shadow-sm transition-all cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white whitespace-nowrap';
+                    masterBtnLabel.textContent = 'Turn ON Banners';
+                } else {
+                    masterCard.className = 'p-4 sm:p-5 rounded-2xl border border-gray-200 bg-gray-50 flex flex-col sm:flex-row sm:items-center justify-between gap-4';
+                    masterIcon.className = 'w-10 h-10 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center text-sm flex-shrink-0';
+                    masterIcon.innerHTML = '<i class="fa-solid fa-store"></i>';
+                    masterPill.className = 'text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-gray-200 text-gray-700';
+                    masterPill.textContent = 'Normal Site (No Active Banner)';
+                    masterDesc.textContent = 'Your main store currently shows its normal layout with no offer banner.';
+                    masterBtn.className = 'hidden';
+                }
+            }
+
+            if (!listEl) return;
+            if (items.length === 0) {
+                listEl.innerHTML = `
+                    <div class="text-center py-8 bg-gray-50 rounded-xl border border-dashed border-gray-300 text-xs text-gray-500">
+                        No offer banners saved yet. Upload a sale banner photo or add offer text above whenever you want to run a sale.
+                    </div>`;
+                return;
+            }
+
+            listEl.innerHTML = items.map((b, idx) => {
+                const isActive = b.active !== false;
+                const modeLabel = b.image && (b.title || b.badge)
+                    ? 'Image + Offer Text'
+                    : b.image
+                        ? 'Pure Image Banner'
+                        : 'Stylish Text Offer Banner';
+                const actionLabel = b.actionType === 'category' && b.actionTarget
+                    ? `Opens Category: ${b.actionTarget}`
+                    : b.actionType === 'none'
+                        ? 'No Click Action'
+                        : 'Scrolls to All Products';
+
+                return `
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-white hover:bg-red-50/25 rounded-2xl border border-gray-200 transition-colors">
+                    <div class="flex items-center gap-3.5 min-w-0">
+                        <div class="w-24 h-14 rounded-xl overflow-hidden border border-gray-200 flex-shrink-0 flex items-center justify-center ${b.image ? 'bg-gray-100' : (b.theme === 'dark' ? 'bg-cbsCharcoal text-white' : b.theme === 'gold' ? 'bg-amber-600 text-white' : 'bg-cbsRed text-white')}">
+                            ${b.image
+                                ? `<img src="${escapeHtml(b.image)}" alt="Banner" class="w-full h-full object-cover">`
+                                : `<span class="text-[10px] font-extrabold px-1.5 text-center leading-tight line-clamp-2">${escapeHtml(b.title || b.badge || 'SALE')}</span>`
+                            }
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="font-extrabold text-sm text-cbsCharcoal truncate">${escapeHtml(b.title || b.badge || 'Offer Banner #' + (idx + 1))}</span>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-200 text-gray-600'}">${isActive ? 'Active' : 'Paused'}</span>
+                            </div>
+                            <div class="text-[11px] text-gray-500 mt-0.5">${modeLabel} • ${escapeHtml(actionLabel)}</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 self-end sm:self-center flex-shrink-0">
+                        <button type="button" onclick="editBanner(${idx})" class="group inline-flex items-center gap-1.5 pl-1.5 pr-3 h-8 rounded-full bg-white hover:bg-cbsCharcoal text-cbsCharcoal hover:text-white border border-gray-200 hover:border-cbsCharcoal text-xs font-bold shadow-sm transition-all cursor-pointer">
+                            <span class="w-5 h-5 rounded-full bg-gray-100 text-cbsCharcoal group-hover:bg-white/20 group-hover:text-white flex items-center justify-center text-[10px] transition-colors"><i class="fa-solid fa-pen"></i></span>
+                            <span>Edit</span>
+                        </button>
+                        <button type="button" onclick="toggleBannerItemStatus(${idx})" class="inline-flex items-center gap-1.5 px-3 h-8 rounded-full text-xs font-bold border transition-all cursor-pointer ${isActive ? 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100' : 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'}">
+                            <i class="fa-solid ${isActive ? 'fa-pause' : 'fa-play'} text-[10px]"></i> ${isActive ? 'Hide' : 'Show'}
+                        </button>
+                        <button type="button" onclick="deleteBannerItem(${idx})" title="Delete Banner" class="w-8 h-8 rounded-full bg-red-50 border border-red-200 hover:bg-cbsRed hover:border-cbsRed hover:text-white text-cbsRed flex items-center justify-center text-xs transition-all cursor-pointer">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function switchAdminTab(tab) {
+            const tabs = ['list', 'add', 'categories', 'coupons', 'banners', 'settings'];
+            tabs.forEach(t => {
+                const panel = document.getElementById(`admin-panel-${t}`);
+                const btn = document.getElementById(`tab-admin-${t}`);
+                if (panel) panel.classList.toggle('hidden', t !== tab);
+                if (btn) {
+                    btn.className = t === tab
+                        ? 'whitespace-nowrap inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-bold rounded-full bg-cbsRed text-white shadow-sm transition-all cursor-pointer'
+                        : 'whitespace-nowrap inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-bold rounded-full bg-white text-gray-600 border border-gray-200 hover:border-cbsCharcoal hover:text-cbsCharcoal transition-all cursor-pointer';
+                }
+            });
+
+            if (tab === 'list') {
+                renderAdminProductList();
+            } else if (tab === 'categories') {
+                renderCategoriesList();
+            } else if (tab === 'coupons') {
+                renderCouponsList();
+            } else if (tab === 'banners') {
+                renderBannersManager();
+            } else if (tab === 'settings') {
+                document.getElementById('setting-whatsapp').value = settings.whatsapp || DEFAULT_SETTINGS.whatsapp;
+                document.getElementById('setting-upi-id').value = settings.upiId || DEFAULT_SETTINGS.upiId;
+                document.getElementById('setting-upi-name').value = settings.upiName || DEFAULT_SETTINGS.upiName;
+                document.getElementById('setting-announcement').value = settings.announcement || DEFAULT_SETTINGS.announcement;
+            }
+        }
+
+        function renderAdminProductList() {
+            updateStats();
+            const container = document.getElementById('admin-products-table');
+            if (!container) return;
+            const query = (document.getElementById('admin-search')?.value || '').trim().toLowerCase();
+
+            const filtered = products.filter(p =>
+                !query ||
+                p.name.toLowerCase().includes(query) ||
+                (p.category || '').toLowerCase().includes(query) ||
+                (p.tag || '').toLowerCase().includes(query)
+            );
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="text-center py-10 text-sm text-gray-500">No products found. Click "Add New Product" to add one.</div>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map(p => {
+                const imgs = getProductImages(p);
+                const coverImg = imgs[0] || '';
+                const safeName = escapeHtml(p.name || '');
+                const safeBadge = escapeHtml(p.badge || '');
+                const safeCat = escapeHtml(p.category || '');
+                const safeTag = escapeHtml(p.tag || '');
+                const safeId = escapeHtml(p.id || '');
+                return `
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-gray-50 hover:bg-red-50/30 rounded-xl border border-gray-200 transition-colors">
+                    <div class="flex items-center gap-3.5 min-w-0">
+                        <div class="relative w-14 h-14 rounded-xl bg-white border border-gray-200 overflow-hidden flex-shrink-0 flex items-center justify-center">
+                            ${coverImg ? `<img src="${escapeHtml(coverImg)}" alt="${safeName}" class="w-full h-full object-cover">` : getThumbnailSVG(p.svgType)}
+                            ${imgs.length > 1 ? `<span class="absolute bottom-0.5 right-0.5 bg-cbsCharcoal/85 text-white text-[9px] font-bold px-1.5 py-0.5 rounded">${imgs.length}</span>` : ''}
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="font-extrabold text-sm text-cbsCharcoal truncate">${safeName}</span>
+                                ${p.badge ? `<span class="text-[10px] font-bold bg-red-100 text-cbsRed px-2 py-0.5 rounded-md">${safeBadge}</span>` : ''}
+                            </div>
+                            <div class="text-xs text-gray-500 mt-0.5">
+                                ${safeCat} ${p.tag ? `• ${safeTag}` : ''} ${imgs.length > 0 ? `• ${imgs.length} photo${imgs.length > 1 ? 's' : ''}` : ''} ${Array.isArray(p.variants) && p.variants.length > 0 ? `• <span class="text-cbsRed font-bold">${p.variants.length} variant${p.variants.length > 1 ? 's' : ''}</span>` : ''}
+                            </div>
+                            <div class="text-sm mt-1">
+                                <span class="text-cbsRed font-extrabold">₹${Number(p.price).toLocaleString('en-IN')}</span>
+                                <span class="line-through text-gray-400 text-xs ml-1.5">₹${Number(p.mrp).toLocaleString('en-IN')}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 self-end sm:self-center flex-shrink-0">
+                        <button onclick="editProduct('${safeId}')" class="group inline-flex items-center gap-1.5 pl-1.5 pr-3 h-8 rounded-full bg-white hover:bg-cbsCharcoal text-cbsCharcoal hover:text-white border border-gray-200 hover:border-cbsCharcoal text-xs font-bold shadow-sm transition-all cursor-pointer">
+                            <span class="w-5 h-5 rounded-full bg-gray-100 text-cbsCharcoal group-hover:bg-white/20 group-hover:text-white flex items-center justify-center text-[10px] transition-colors"><i class="fa-solid fa-pen"></i></span>
+                            <span>Edit</span>
+                        </button>
+                        <button onclick="deleteProduct('${safeId}')" class="w-8 h-8 rounded-full bg-red-50 border border-red-200 hover:bg-cbsRed hover:border-cbsRed hover:text-white text-cbsRed flex items-center justify-center text-xs transition-all cursor-pointer" title="Delete Product" aria-label="Delete Product">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        /* ==========================================================================
+           4. ADD / EDIT PRODUCT & MULTI-PHOTO GALLERY
+           ========================================================================== */
+        function prepareNewProduct() {
+            document.getElementById('product-form').reset();
+            document.getElementById('edit-product-id').value = '';
+            document.getElementById('quick-category-box')?.classList.add('hidden');
+            renderCategorySelect();
+            productImagesList = [];
+            productVariantsList = [];
+            renderImageGalleryPreview();
+            renderVariantsEditor();
+            document.getElementById('tab-add-label').textContent = 'Add New Product';
+            document.getElementById('form-heading').textContent = 'Add New Product';
+            switchAdminTab('add');
+        }
+
+        function editProduct(id) {
+            const p = products.find(pr => pr.id === id);
+            if (!p) return;
+            document.getElementById('edit-product-id').value = p.id;
+            document.getElementById('prod-name').value = p.name;
+            document.getElementById('quick-category-box')?.classList.add('hidden');
+            renderCategorySelect(p.category);
+            document.getElementById('prod-tag').value = p.tag || '';
+            document.getElementById('prod-badge').value = p.badge || '';
+            document.getElementById('prod-price').value = p.price;
+            document.getElementById('prod-mrp').value = p.mrp;
+            document.getElementById('prod-desc').value = p.desc || '';
+            document.getElementById('prod-image-url').value = '';
+            document.getElementById('prod-image-file').value = '';
+            productImagesList = [...getProductImages(p)];
+            productVariantsList = Array.isArray(p.variants)
+                ? p.variants.map(v => ({
+                    size: v.size || '',
+                    design: v.design || '',
+                    price: v.price || '',
+                    mrp: v.mrp || '',
+                    photoIndex: v.photoIndex !== undefined && v.photoIndex !== null ? String(v.photoIndex) : ''
+                }))
+                : [];
+            renderImageGalleryPreview();
+            renderVariantsEditor();
+
+            document.getElementById('tab-add-label').textContent = 'Edit Product';
+            document.getElementById('form-heading').textContent = 'Edit Product';
+            switchAdminTab('add');
+        }
+
+        function compressImageFile(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const img = new Image();
+                    img.onload = function() {
+                        try {
+                            const maxDim = 560;
+                            let width = img.width;
+                            let height = img.height;
+
+                            if (width > height && width > maxDim) {
+                                height = Math.round((height * maxDim) / width);
+                                width = maxDim;
+                            } else if (height > maxDim) {
+                                width = Math.round((width * maxDim) / height);
+                                height = maxDim;
+                            }
+
+                            const canvas = document.createElement('canvas');
+                            canvas.width = width;
+                            canvas.height = height;
+                            const ctx = canvas.getContext('2d');
+                            ctx.fillStyle = '#FFFFFF';
+                            ctx.fillRect(0, 0, width, height);
+                            ctx.drawImage(img, 0, 0, width, height);
+
+                            resolve(canvas.toDataURL('image/jpeg', 0.68));
+                        } catch (err) {
+                            reject(err);
+                        }
+                    };
+                    img.onerror = () => reject(new Error('Invalid image file'));
+                    img.src = e.target.result;
+                };
+                reader.onerror = () => reject(new Error('Failed to read file'));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function handleImageUpload(event) {
+            const files = Array.from(event.target.files || []);
+            if (files.length === 0) return;
+
+            let addedCount = 0;
+            for (const file of files) {
+                try {
+                    const compressed = await compressImageFile(file);
+                    productImagesList.push(compressed);
+                    addedCount++;
+                } catch (err) {
+                    console.error('Image compression error:', err);
+                }
+            }
+
+            event.target.value = '';
+            renderImageGalleryPreview();
+            if (addedCount > 0) {
+                showToast(`${addedCount} photo${addedCount > 1 ? 's' : ''} added to gallery!`);
+            } else {
+                showToast("Could not process selected photo(s).", "error");
+            }
+        }
+
+        function addImageUrl() {
+            const input = document.getElementById('prod-image-url');
+            const rawUrl = input.value.trim();
+            if (!rawUrl) {
+                showToast("Please paste an image URL first.", "error");
+                return;
+            }
+            const safeUrl = sanitizeImageUrl(rawUrl);
+            if (!safeUrl) {
+                showToast("Blocked unsafe URL! Only valid https:// or http:// image links are allowed.", "error");
+                return;
+            }
+            productImagesList.push(safeUrl);
+            input.value = '';
+            renderImageGalleryPreview();
+            showToast("Photo URL added to gallery!");
+        }
+
+        function setCoverImage(index) {
+            if (index <= 0 || index >= productImagesList.length) return;
+            const [selected] = productImagesList.splice(index, 1);
+            productImagesList.unshift(selected);
+            renderImageGalleryPreview();
+            showToast("Main cover photo updated!");
+        }
+
+        function removeImageAt(index) {
+            productImagesList.splice(index, 1);
+            renderImageGalleryPreview();
+        }
+
+        function renderImageGalleryPreview() {
+            const wrap = document.getElementById('image-gallery-preview');
+            const grid = document.getElementById('image-gallery-grid');
+            const badge = document.getElementById('image-count-badge');
+
+            if (badge) {
+                badge.textContent = `${productImagesList.length} photo${productImagesList.length === 1 ? '' : 's'} added`;
+            }
+
+            if (productImagesList.length === 0) {
+                wrap.classList.add('hidden');
+                grid.innerHTML = '';
+                if (typeof renderVariantsEditor === 'function') renderVariantsEditor();
+                return;
+            }
+
+            wrap.classList.remove('hidden');
+            grid.innerHTML = productImagesList.map((src, idx) => `
+                <div class="relative group aspect-square rounded-xl overflow-hidden border-2 ${idx === 0 ? 'border-cbsRed' : 'border-gray-200'} bg-white shadow-sm">
+                    <img src="${escapeHtml(sanitizeImageUrl(src))}" alt="Photo ${idx + 1}" class="w-full h-full object-cover">
+                    ${idx === 0
+                        ? `<span class="absolute bottom-1 left-1 bg-cbsRed text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded shadow">COVER</span>`
+                        : `<button type="button" onclick="setCoverImage(${idx})" title="Set as Main Cover Photo" class="absolute bottom-1 left-1 bg-cbsCharcoal/85 hover:bg-cbsRed text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow cursor-pointer"><i class="fa-solid fa-star"></i></button>`
+                    }
+                    <button type="button" onclick="removeImageAt(${idx})" title="Remove Photo" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 hover:bg-cbsRed text-white text-[10px] flex items-center justify-center cursor-pointer">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            `).join('');
+            if (typeof renderVariantsEditor === 'function') renderVariantsEditor();
+        }
+
+        function renderVariantsEditor() {
+            const container = document.getElementById('variants-editor-list');
+            const badge = document.getElementById('variant-count-badge');
+            if (!container) return;
+
+            if (badge) {
+                badge.textContent = `${productVariantsList.length} variant${productVariantsList.length === 1 ? '' : 's'}`;
+            }
+
+            if (productVariantsList.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-4 bg-white rounded-xl border border-dashed border-gray-300 text-[11px] text-gray-500">
+                        No sizes or designs added yet. Click <strong>+ Add Variant</strong> above to add Size / Design options.
+                    </div>`;
+                return;
+            }
+
+            const photoOptions = (selectedVal) => {
+                let opts = `<option value="">Default Photo</option>`;
+                productImagesList.forEach((_, pIdx) => {
+                    const sel = String(selectedVal) === String(pIdx) ? 'selected' : '';
+                    opts += `<option value="${pIdx}" ${sel}>Photo ${pIdx + 1}${pIdx === 0 ? ' (Cover)' : ''}</option>`;
+                });
+                return opts;
+            };
+
+            container.innerHTML = productVariantsList.map((v, idx) => `
+                <div class="bg-white p-3 rounded-xl border border-gray-200 space-y-2 shadow-sm">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-extrabold text-cbsCharcoal uppercase tracking-wide">Variant #${idx + 1}</span>
+                        <button type="button" onclick="removeVariantRow(${idx})" class="text-[11px] font-bold text-cbsRed hover:underline cursor-pointer flex items-center gap-1">
+                            <i class="fa-solid fa-trash"></i> Remove
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                        <div>
+                            <label class="block text-[10px] font-bold text-gray-500 mb-0.5">Size</label>
+                            <input type="text" value="${escapeHtml(v.size || '')}" oninput="updateVariantField(${idx}, 'size', this.value)" placeholder="e.g., Medium 12&quot;" class="w-full px-2.5 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-cbsRed">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-gray-500 mb-0.5">Design / Finish</label>
+                            <input type="text" value="${escapeHtml(v.design || '')}" oninput="updateVariantField(${idx}, 'design', this.value)" placeholder="e.g., Mirror / Floral" class="w-full px-2.5 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-cbsRed">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-gray-500 mb-0.5">Price (₹)</label>
+                            <input type="number" min="1" value="${escapeHtml(v.price || '')}" oninput="updateVariantField(${idx}, 'price', this.value)" placeholder="Base price" class="w-full px-2.5 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-cbsRed">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-gray-500 mb-0.5">MRP (₹)</label>
+                            <input type="number" min="1" value="${escapeHtml(v.mrp || '')}" oninput="updateVariantField(${idx}, 'mrp', this.value)" placeholder="Base MRP" class="w-full px-2.5 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-cbsRed">
+                        </div>
+                        <div class="col-span-2 sm:col-span-1">
+                            <label class="block text-[10px] font-bold text-gray-500 mb-0.5">Linked Photo</label>
+                            <select onchange="updateVariantField(${idx}, 'photoIndex', this.value)" class="w-full px-2 py-1.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-cbsRed bg-white">
+                                ${photoOptions(v.photoIndex)}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function addVariantRow() {
+            productVariantsList.push({ size: '', design: '', price: '', mrp: '', photoIndex: '' });
+            renderVariantsEditor();
+        }
+
+        function updateVariantField(index, field, value) {
+            if (!productVariantsList[index]) return;
+            productVariantsList[index][field] = value;
+        }
+
+        function removeVariantRow(index) {
+            productVariantsList.splice(index, 1);
+            renderVariantsEditor();
+        }
+
+        function clearProductImage() {
+            productImagesList = [];
+            document.getElementById('prod-image-file').value = '';
+            document.getElementById('prod-image-url').value = '';
+            renderImageGalleryPreview();
+        }
+
+        function saveProductForm(event) {
+            event.preventDefault();
+            const id = document.getElementById('edit-product-id').value;
+            const pendingUrl = document.getElementById('prod-image-url').value.trim();
+            if (pendingUrl) {
+                const safePending = sanitizeImageUrl(pendingUrl);
+                if (!safePending) {
+                    showToast("Unsafe image URL blocked! Please use a valid https:// link.", "error");
+                    return;
+                }
+                productImagesList.push(safePending);
+                document.getElementById('prod-image-url').value = '';
+            }
+            const cleanImages = productImagesList.map(sanitizeImageUrl).filter(Boolean);
+            const newProd = {
+                id: id || 'cbs-' + Date.now(),
+                name: document.getElementById('prod-name').value.trim(),
+                category: document.getElementById('prod-category').value,
+                tag: document.getElementById('prod-tag').value.trim(),
+                badge: document.getElementById('prod-badge').value.trim(),
+                price: Number(document.getElementById('prod-price').value),
+                mrp: Number(document.getElementById('prod-mrp').value),
+                desc: document.getElementById('prod-desc').value.trim(),
+                image: cleanImages[0] || '',
+                images: cleanImages,
+                variants: productVariantsList
+                    .map((v, i) => {
+                        const size = (v.size || '').trim();
+                        const design = (v.design || '').trim();
+                        const priceNum = Number(v.price);
+                        const mrpNum = Number(v.mrp);
+                        const pIdx = v.photoIndex !== '' && v.photoIndex !== null && v.photoIndex !== undefined ? Number(v.photoIndex) : null;
+                        return {
+                            id: 'var-' + (i + 1),
+                            size,
+                            design,
+                            price: priceNum > 0 ? priceNum : null,
+                            mrp: mrpNum > 0 ? mrpNum : null,
+                            photoIndex: pIdx !== null && !isNaN(pIdx) && pIdx < cleanImages.length ? pIdx : null
+                        };
+                    })
+                    .filter(v => v.size || v.design),
+                rating: 4.9,
+                svgType: 'thali-pro'
+            };
+
+            if (id) {
+                const idx = products.findIndex(p => p.id === id);
+                if (idx !== -1) {
+                    newProd.svgType = products[idx].svgType;
+                    products[idx] = newProd;
+                }
+            } else {
+                products.unshift(newProd);
+            }
+
+            if (persistState()) {
+                syncSingleProductToCloud(newProd).then((ok) => {
+                    if (ok) showToast(id ? "Product updated LIVE on Main Store!" : "New product published LIVE to all customers!");
+                });
+                document.getElementById('tab-add-label').textContent = 'Add New Product';
+                switchAdminTab('list');
+            }
+        }
+
+        function deleteProduct(id) {
+            products = products.filter(p => p.id !== id);
+            if (persistState()) {
+                renderAdminProductList();
+                deleteSingleProductFromCloud(id).then((ok) => {
+                    if (ok) showToast("Product removed live from Main Store.");
+                });
+            }
+        }
+
+        /* ==========================================================================
+           5. SETTINGS & BACKUP
+           ========================================================================== */
+        function saveStoreSettings() {
+            const rawWa = (document.getElementById('setting-whatsapp').value || '').replace(/\D/g, '');
+            const rawUpi = (document.getElementById('setting-upi-id').value || '').trim();
+            const rawName = (document.getElementById('setting-upi-name').value || '').trim();
+            const rawAnn = (document.getElementById('setting-announcement').value || '').trim();
+
+            if (rawWa && (rawWa.length < 10 || rawWa.length > 15)) {
+                showToast("Please enter a valid WhatsApp number with country code (e.g. 918847555639).", "error");
+                return;
+            }
+            if (rawUpi && !/^[a-zA-Z0-9._\-]{2,64}@[a-zA-Z0-9]{2,32}$/.test(rawUpi)) {
+                showToast("Please enter a valid UPI ID (e.g. business@oksbi).", "error");
+                return;
+            }
+
+            settings.whatsapp = rawWa || DEFAULT_SETTINGS.whatsapp;
+            settings.upiId = rawUpi || DEFAULT_SETTINGS.upiId;
+            settings.upiName = rawName || DEFAULT_SETTINGS.upiName;
+            settings.announcement = rawAnn || DEFAULT_SETTINGS.announcement;
+            if (persistState()) {
+                syncMetaToCloud().then((ok) => {
+                    if (ok) showToast("Store & UPI settings updated LIVE on Main Store!");
+                });
+            }
+        }
+
+        function exportCatalogJSON() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({ products, settings, categories, coupons, banners: bannersData }, null, 2));
+            const a = document.createElement('a');
+            a.setAttribute("href", dataStr);
+            a.setAttribute("download", "cbs_kitchenware_catalog.json");
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            showToast("Catalog backup downloaded!");
+        }
+
+        function importCatalogJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            if (file.size > 5 * 1024 * 1024) {
+                showToast("Backup file too large (max 5 MB allowed).", "error");
+                event.target.value = '';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!parsed || typeof parsed !== 'object') throw new Error('Invalid JSON structure');
+
+                    if (Array.isArray(parsed.products)) {
+                        products = parsed.products.filter(p => p && typeof p.name === 'string').map((p, idx) => {
+                            const safeImgs = (Array.isArray(p.images) ? p.images : (p.image ? [p.image] : []))
+                                .map(sanitizeImageUrl).filter(Boolean);
+                            const safeVars = Array.isArray(p.variants) ? p.variants.map((v, vi) => ({
+                                id: String(v.id || ('var-' + (vi + 1))),
+                                size: String(v.size || '').trim().slice(0, 80),
+                                design: String(v.design || '').trim().slice(0, 80),
+                                price: Number(v.price) > 0 ? Number(v.price) : null,
+                                mrp: Number(v.mrp) > 0 ? Number(v.mrp) : null,
+                                photoIndex: v.photoIndex !== null && v.photoIndex !== undefined && Number(v.photoIndex) < safeImgs.length ? Number(v.photoIndex) : null
+                            })).filter(v => v.size || v.design) : [];
+                            return {
+                                id: String(p.id || ('cbs-imp-' + Date.now() + '-' + idx)).replace(/[^a-zA-Z0-9_-]/g, ''),
+                                name: String(p.name).trim().slice(0, 140),
+                                category: String(p.category || 'Kitchenware & Sets').trim().slice(0, 80),
+                                tag: String(p.tag || '').trim().slice(0, 80),
+                                badge: String(p.badge || '').trim().slice(0, 50),
+                                price: Math.max(1, Number(p.price) || 1),
+                                mrp: Math.max(1, Number(p.mrp) || Number(p.price) || 1),
+                                rating: Number(p.rating) || 4.9,
+                                desc: String(p.desc || '').trim().slice(0, 1500),
+                                image: safeImgs[0] || '',
+                                images: safeImgs,
+                                variants: safeVars,
+                                svgType: String(p.svgType || 'thali-pro')
+                            };
+                        });
+                    }
+                    if (Array.isArray(parsed.categories)) {
+                        categories = [...new Set(parsed.categories.map(c => String(c || '').trim().slice(0, 60)).filter(Boolean))];
+                    }
+                    if (Array.isArray(parsed.coupons)) {
+                        coupons = parsed.coupons.filter(c => c && typeof c.code === 'string').map(c => ({
+                            code: String(c.code).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 20),
+                            type: c.type === 'flat' ? 'flat' : 'percent',
+                            value: Math.max(1, Number(c.value) || 1),
+                            minSubtotal: Math.max(0, Number(c.minSubtotal) || 0),
+                            active: c.active !== false
+                        })).filter(c => c.code.length >= 3);
+                    }
+                    if (parsed.banners && Array.isArray(parsed.banners.items)) {
+                        bannersData = {
+                            enabled: parsed.banners.enabled !== false,
+                            items: parsed.banners.items.filter(b => b && typeof b === 'object').map((b, bi) => ({
+                                id: String(b.id || ('bnr-imp-' + bi)).replace(/[^a-zA-Z0-9_-]/g, ''),
+                                image: sanitizeImageUrl(b.image || ''),
+                                badge: String(b.badge || '').trim().slice(0, 80),
+                                title: String(b.title || '').trim().slice(0, 140),
+                                subtitle: String(b.subtitle || '').trim().slice(0, 220),
+                                buttonText: String(b.buttonText || '').trim().slice(0, 40),
+                                theme: ['red', 'dark', 'gold'].includes(b.theme) ? b.theme : 'red',
+                                actionType: ['catalog', 'category', 'none'].includes(b.actionType) ? b.actionType : 'catalog',
+                                actionTarget: String(b.actionTarget || '').trim().slice(0, 80),
+                                active: b.active !== false
+                            })).filter(b => b.image || b.title)
+                        };
+                    }
+                    if (parsed.settings && typeof parsed.settings === 'object') {
+                        const s = parsed.settings;
+                        const cleanWa = String(s.whatsapp || '').replace(/\D/g, '');
+                        const cleanUpi = String(s.upiId || '').trim();
+                        settings = {
+                            whatsapp: (cleanWa.length >= 10 && cleanWa.length <= 15) ? cleanWa : DEFAULT_SETTINGS.whatsapp,
+                            upiId: /^[a-zA-Z0-9._\-]{2,64}@[a-zA-Z0-9]{2,32}$/.test(cleanUpi) ? cleanUpi : DEFAULT_SETTINGS.upiId,
+                            upiName: String(s.upiName || DEFAULT_SETTINGS.upiName).trim().slice(0, 80),
+                            announcement: String(s.announcement || DEFAULT_SETTINGS.announcement).trim().slice(0, 240)
+                        };
+                    }
+                    if (persistState()) {
+                        renderCategorySelect();
+                        renderCategoriesList();
+                        renderCouponsList();
+                        renderBannersManager();
+                        renderAdminProductList();
+                        syncFullCatalogToCloud().then((ok) => {
+                    if (ok || !firebaseCloudActive) showToast("Catalog safely validated, imported & synced live!");
+                });
+                    }
+                } catch (err) {
+                    showToast("Invalid or unsafe JSON backup file.", "error");
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        function handleResetDefaults() {
+            const btn = document.getElementById('reset-default-btn');
+            if (!resetConfirmPending) {
+                resetConfirmPending = true;
+                btn.innerHTML = `<i class="fa-solid fa-triangle-exclamation mr-1.5"></i> Click Again to Confirm Reset`;
+                setTimeout(() => {
+                    resetConfirmPending = false;
+                    btn.innerHTML = `<i class="fa-solid fa-rotate-left mr-1.5"></i> Reset to Default Products`;
+                }, 4000);
+                return;
+            }
+            products = JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+            categories = [...DEFAULT_CATEGORIES];
+            coupons = JSON.parse(JSON.stringify(DEFAULT_COUPONS));
+            settings = { ...DEFAULT_SETTINGS };
+            bannersData = { enabled: true, items: [] };
+            if (persistState()) {
+                renderCategorySelect();
+                renderCategoriesList();
+                renderCouponsList();
+                renderBannersManager();
+                renderAdminProductList();
+                syncFullCatalogToCloud().then((ok) => {
+                    if (ok || !firebaseCloudActive) showToast("Restored default CBS Kitchenware catalog live!");
+                });
+            }
+            resetConfirmPending = false;
+            btn.innerHTML = `<i class="fa-solid fa-rotate-left mr-1.5"></i> Reset to Default Products`;
+        }
+
+        /* ==========================================================================
+           6. HARDENED ADMIN AUTHENTICATION (SHA-256 HASH, LOCKOUT & AUTO-LOCK)
+           ========================================================================== */
+        // Precomputed salted SHA-256 hash — plaintext password is NEVER stored in code
+        const DEFAULT_ADMIN_PASS_HASH = "95bc397a9d6f479168c48855880b1f410439283556fa49cf8b265370525a5e74";
+        const AUTH_STORAGE_KEY = "cbs_admin_pass_hash";
+        const SESSION_UNLOCK_KEY = "cbs_admin_unlocked";
+        const SESSION_EXPIRY_KEY = "cbs_admin_session_exp";
+        const LOGIN_GUARD_KEY = "cbs_admin_login_guard";
+        const MAX_LOGIN_ATTEMPTS = 5;
+        const LOCKOUT_DURATION_MS = 60 * 1000;
+        const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
+
+        let idleAutoLockTimer = null;
+        let lockoutCountdownTimer = null;
+
+        function sha256PureJs(str) {
+            const bytes = new TextEncoder().encode(String(str));
+            const bitLen = bytes.length * 8;
+            const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
+            const data = new Uint8Array(paddedLen);
+            data.set(bytes);
+            data[bytes.length] = 0x80;
+            const view = new DataView(data.buffer);
+            view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+            view.setUint32(paddedLen - 4, bitLen >>> 0, false);
+
+            const H = new Uint32Array([
+                0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+                0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
+            ]);
+            const K = new Uint32Array([
+                0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+                0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+                0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+                0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+                0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+                0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+                0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+                0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+            ]);
+            const rotr = (v, n) => (v >>> n) | (v << (32 - n));
+            const w = new Uint32Array(64);
+
+            for (let offset = 0; offset < paddedLen; offset += 64) {
+                for (let i = 0; i < 16; i++) w[i] = view.getUint32(offset + i * 4, false);
+                for (let i = 16; i < 64; i++) {
+                    const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+                    const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+                    w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+                }
+                let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+                for (let i = 0; i < 64; i++) {
+                    const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+                    const ch = (e & f) ^ ((~e) & g);
+                    const t1 = (h + S1 + ch + K[i] + w[i]) >>> 0;
+                    const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+                    const maj = (a & b) ^ (a & c) ^ (b & c);
+                    const t2 = (S0 + maj) >>> 0;
+                    h = g; g = f; f = e; e = (d + t1) >>> 0;
+                    d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+                }
+                H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+                H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+            }
+            return Array.from(H).map(x => x.toString(16).padStart(8, '0')).join('');
+        }
+
+        function legacyFallbackHash(str) {
+            let hash = 5381;
+            const salted = "cbs_salt_1976:" + str;
+            for (let i = 0; i < salted.length; i++) {
+                hash = ((hash << 5) + hash) + salted.charCodeAt(i);
+                hash = hash & hash;
+            }
+            return "fb_" + Math.abs(hash).toString(16);
+        }
+
+        async function hashPassword(str) {
+            const salted = "cbs_salt_1976:" + str;
+            try {
+                if (window.crypto && window.crypto.subtle) {
+                    const data = new TextEncoder().encode(salted);
+                    const hashBuffer = await window.crypto.subtle.digest("SHA-256", data);
+                    return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
+                }
+            } catch (e) {
+                // Uses identical standard SHA-256 in pure JS below
+            }
+            return sha256PureJs(salted);
+        }
+
+        async function verifyAdminPassword(entered, storedHash) {
+            const shaHash = await hashPassword(entered);
+            if (shaHash === storedHash) return true;
+            if (storedHash && storedHash.startsWith('fb_') && legacyFallbackHash(entered) === storedHash) {
+                // Auto-upgrade legacy fallback hash to SHA-256
+                localStorage.setItem(AUTH_STORAGE_KEY, shaHash);
+                return true;
+            }
+            return false;
+        }
+
+        function getStoredPasswordHash() {
+            let stored = localStorage.getItem(AUTH_STORAGE_KEY);
+            if (!stored) {
+                stored = DEFAULT_ADMIN_PASS_HASH;
+                localStorage.setItem(AUTH_STORAGE_KEY, stored);
+            }
+            return stored;
+        }
+
+        function getLoginGuardState() {
+            try {
+                const raw = JSON.parse(localStorage.getItem(LOGIN_GUARD_KEY) || '{}');
+                return { attempts: Number(raw.attempts) || 0, lockedUntil: Number(raw.lockedUntil) || 0 };
+            } catch (e) {
+                return { attempts: 0, lockedUntil: 0 };
+            }
+        }
+
+        function saveLoginGuardState(state) {
+            try { localStorage.setItem(LOGIN_GUARD_KEY, JSON.stringify(state)); } catch (e) {}
+        }
+
+        function updateLoginLockoutUI() {
+            const guard = getLoginGuardState();
+            const now = Date.now();
+            const errEl = document.getElementById('login-error-msg');
+            const submitBtn = document.getElementById('admin-login-submit-btn');
+            const inputEl = document.getElementById('admin-password-input');
+
+            if (lockoutCountdownTimer) {
+                clearInterval(lockoutCountdownTimer);
+                lockoutCountdownTimer = null;
+            }
+
+            if (guard.lockedUntil > now) {
+                const tick = () => {
+                    const remSec = Math.max(0, Math.ceil((guard.lockedUntil - Date.now()) / 1000));
+                    if (remSec <= 0) {
+                        clearInterval(lockoutCountdownTimer);
+                        lockoutCountdownTimer = null;
+                        saveLoginGuardState({ attempts: 0, lockedUntil: 0 });
+                        if (submitBtn) {
+                            submitBtn.disabled = false;
+                            submitBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+                        }
+                        if (inputEl) inputEl.disabled = false;
+                        if (errEl) errEl.classList.add('hidden');
+                        return;
+                    }
+                    if (submitBtn) {
+                        submitBtn.disabled = true;
+                        submitBtn.classList.add('opacity-60', 'cursor-not-allowed');
+                    }
+                    if (inputEl) inputEl.disabled = true;
+                    if (errEl) {
+                        errEl.classList.remove('hidden');
+                        errEl.innerHTML = `<i class="fa-solid fa-shield-halved"></i><span>Too many failed attempts. Try again in ${remSec}s.</span>`;
+                    }
+                };
+                tick();
+                lockoutCountdownTimer = setInterval(tick, 1000);
+                return true;
+            }
+            return false;
+        }
+
+        function resetIdleAutoLockTimer() {
+            if (idleAutoLockTimer) clearTimeout(idleAutoLockTimer);
+            if (sessionStorage.getItem(SESSION_UNLOCK_KEY) !== 'true') return;
+            sessionStorage.setItem(SESSION_EXPIRY_KEY, String(Date.now() + IDLE_TIMEOUT_MS));
+            idleAutoLockTimer = setTimeout(async () => {
+                sessionStorage.removeItem(SESSION_UNLOCK_KEY);
+                sessionStorage.removeItem(SESSION_EXPIRY_KEY);
+                if (firebaseCloudActive && fbAuth) {
+                    try { await fbAuth.signOut(); } catch (e) {}
+                }
+                lockDashboardUI();
+                showToast("Auto-locked after 15 min inactivity for security.", "error");
+            }, IDLE_TIMEOUT_MS);
+        }
+
+        ['mousemove', 'keydown', 'click', 'touchstart', 'scroll'].forEach(evt => {
+            window.addEventListener(evt, () => {
+                if (sessionStorage.getItem(SESSION_UNLOCK_KEY) === 'true') {
+                    resetIdleAutoLockTimer();
+                }
+            }, { passive: true });
+        });
+
+        function isAllowedAdminEmail(email) {
+            const expected = String(window.CBS_ADMIN_EMAIL || '').trim().toLowerCase();
+            if (!expected) return true;
+            return String(email || '').trim().toLowerCase() === expected;
+        }
+
+        function configureLoginScreenMode() {
+            const emailWrap = document.getElementById('admin-email-wrapper');
+            const emailIn = document.getElementById('admin-email-input');
+            const forgotBtn = document.getElementById('admin-forgot-pass-btn');
+            const modeBanner = document.getElementById('admin-login-mode-banner');
+            const setupAlert = document.getElementById('firebase-setup-alert');
+            const forceSyncBtn = document.getElementById('btn-force-cloud-sync');
+
+            if (firebaseCloudActive) {
+                emailWrap?.classList.remove('hidden');
+                if (emailIn) {
+                    emailIn.required = true;
+                    if (window.CBS_ADMIN_EMAIL && !emailIn.value) emailIn.value = window.CBS_ADMIN_EMAIL;
+                }
+                forgotBtn?.classList.remove('hidden');
+                modeBanner?.classList.remove('hidden');
+                setupAlert?.classList.add('hidden');
+                forceSyncBtn?.classList.remove('hidden');
+            } else {
+                emailWrap?.classList.add('hidden');
+                if (emailIn) emailIn.required = false;
+                forgotBtn?.classList.add('hidden');
+                modeBanner?.classList.add('hidden');
+                setupAlert?.classList.remove('hidden');
+                forceSyncBtn?.classList.add('hidden');
+                setCloudSyncIndicator('local', 'Local Mode');
+            }
+        }
+
+        function unlockDashboardUI() {
+            document.getElementById('admin-login-screen').classList.add('hidden');
+            document.getElementById('admin-app-shell').classList.remove('hidden');
+            renderCategorySelect();
+            renderCategoriesList();
+            renderCouponsList();
+            renderBannersManager();
+            renderAdminProductList();
+            resetIdleAutoLockTimer();
+        }
+
+        function lockDashboardUI() {
+            if (idleAutoLockTimer) {
+                clearTimeout(idleAutoLockTimer);
+                idleAutoLockTimer = null;
+            }
+            document.getElementById('admin-app-shell').classList.add('hidden');
+            document.getElementById('admin-login-screen').classList.remove('hidden');
+            const passIn = document.getElementById('admin-password-input');
+            const emailIn = document.getElementById('admin-email-input');
+            if (passIn) passIn.value = '';
+            if (!updateLoginLockoutUI()) {
+                if (firebaseCloudActive && emailIn && !emailIn.value) emailIn.focus();
+                else if (passIn) passIn.focus();
+            }
+        }
+
+        function checkAdminAuth() {
+            initAdminFirebase();
+            configureLoginScreenMode();
+
+            if (firebaseCloudActive && fbAuth) {
+                fbAuth.onAuthStateChanged(async (user) => {
+                    if (user && isAllowedAdminEmail(user.email)) {
+                        sessionStorage.setItem(SESSION_UNLOCK_KEY, 'true');
+                        sessionStorage.setItem(SESSION_EXPIRY_KEY, String(Date.now() + IDLE_TIMEOUT_MS));
+                        unlockDashboardUI();
+                        await loadAllFromCloudOrSeed();
+                    } else {
+                        if (user && !isAllowedAdminEmail(user.email)) {
+                            await fbAuth.signOut();
+                            showToast("This email is not authorized as CBS Admin.", "error");
+                        }
+                        sessionStorage.removeItem(SESSION_UNLOCK_KEY);
+                        sessionStorage.removeItem(SESSION_EXPIRY_KEY);
+                        lockDashboardUI();
+                    }
+                });
+                return;
+            }
+
+            const unlocked = sessionStorage.getItem(SESSION_UNLOCK_KEY) === 'true';
+            const exp = Number(sessionStorage.getItem(SESSION_EXPIRY_KEY) || 0);
+            if (unlocked && exp > Date.now()) {
+                unlockDashboardUI();
+            } else {
+                sessionStorage.removeItem(SESSION_UNLOCK_KEY);
+                sessionStorage.removeItem(SESSION_EXPIRY_KEY);
+                lockDashboardUI();
+            }
+        }
+
+        async function handleAdminLogin(event) {
+            event.preventDefault();
+            if (updateLoginLockoutUI()) return;
+
+            const emailEl = document.getElementById('admin-email-input');
+            const inputEl = document.getElementById('admin-password-input');
+            const errEl = document.getElementById('login-error-msg');
+            const submitBtn = document.getElementById('admin-login-submit-btn');
+            const entered = inputEl.value;
+
+            // Mode 1: Real Server-Verified Firebase Authentication
+            if (firebaseCloudActive && fbAuth) {
+                const email = (emailEl?.value || '').trim();
+                if (!email) {
+                    errEl.classList.remove('hidden');
+                    errEl.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i><span>Please enter your Admin Email ID.</span>`;
+                    emailEl?.focus();
+                    return;
+                }
+                if (!isAllowedAdminEmail(email)) {
+                    errEl.classList.remove('hidden');
+                    errEl.innerHTML = `<i class="fa-solid fa-shield-halved"></i><span>Unauthorized admin email address.</span>`;
+                    return;
+                }
+
+                if (submitBtn) submitBtn.disabled = true;
+                try {
+                    await fbAuth.signInWithEmailAndPassword(email, entered);
+                    saveLoginGuardState({ attempts: 0, lockedUntil: 0 });
+                    errEl.classList.add('hidden');
+                    inputEl.value = '';
+                    showToast("Firebase Admin Login verified! Syncing cloud catalog...");
+                } catch (err) {
+                    const guard = getLoginGuardState();
+                    guard.attempts += 1;
+                    if (guard.attempts >= MAX_LOGIN_ATTEMPTS) {
+                        guard.lockedUntil = Date.now() + LOCKOUT_DURATION_MS;
+                        saveLoginGuardState(guard);
+                        inputEl.value = '';
+                        updateLoginLockoutUI();
+                    } else {
+                        saveLoginGuardState(guard);
+                        const left = MAX_LOGIN_ATTEMPTS - guard.attempts;
+                        errEl.classList.remove('hidden');
+                        const msg = (err.code === 'auth/too-many-requests')
+                            ? 'Too many attempts blocked by Firebase. Please wait a few minutes.'
+                            : `Invalid Admin Email or Password. (${left} attempt${left === 1 ? '' : 's'} left)`;
+                        errEl.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i><span>${escapeHtml(msg)}</span>`;
+                        inputEl.value = '';
+                        inputEl.focus();
+                    }
+                } finally {
+                    if (submitBtn && !(getLoginGuardState().lockedUntil > Date.now())) {
+                        submitBtn.disabled = false;
+                    }
+                }
+                return;
+            }
+
+            // Mode 2: Local SHA-256 Fallback (when firebase-config.js is not configured yet)
+            const storedHash = getStoredPasswordHash();
+            const ok = await verifyAdminPassword(entered, storedHash);
+            if (ok) {
+                saveLoginGuardState({ attempts: 0, lockedUntil: 0 });
+                errEl.classList.add('hidden');
+                sessionStorage.setItem(SESSION_UNLOCK_KEY, 'true');
+                sessionStorage.setItem(SESSION_EXPIRY_KEY, String(Date.now() + IDLE_TIMEOUT_MS));
+                inputEl.value = '';
+                unlockDashboardUI();
+                showToast("Welcome back! Admin Dashboard unlocked (Local Mode).");
+            } else {
+                const guard = getLoginGuardState();
+                guard.attempts += 1;
+                if (guard.attempts >= MAX_LOGIN_ATTEMPTS) {
+                    guard.lockedUntil = Date.now() + LOCKOUT_DURATION_MS;
+                    saveLoginGuardState(guard);
+                    inputEl.value = '';
+                    updateLoginLockoutUI();
+                } else {
+                    saveLoginGuardState(guard);
+                    const left = MAX_LOGIN_ATTEMPTS - guard.attempts;
+                    errEl.classList.remove('hidden');
+                    errEl.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i><span>Incorrect password. ${left} attempt${left === 1 ? '' : 's'} left before temporary lock.</span>`;
+                    inputEl.value = '';
+                    inputEl.focus();
+                }
+            }
+        }
+
+        async function sendAdminResetEmail() {
+            if (!firebaseCloudActive || !fbAuth) return;
+            const email = (document.getElementById('admin-email-input')?.value || '').trim();
+            if (!email) {
+                showToast("Enter your Admin Email ID above first, then click Forgot Password.", "error");
+                document.getElementById('admin-email-input')?.focus();
+                return;
+            }
+            try {
+                await fbAuth.sendPasswordResetEmail(email);
+                showToast(`Password reset link sent to ${email}! Check Inbox/Spam.`);
+            } catch (err) {
+                showToast(err?.message || "Could not send password reset email.", "error");
+            }
+        }
+
+        async function logoutAdmin() {
+            sessionStorage.removeItem(SESSION_UNLOCK_KEY);
+            sessionStorage.removeItem(SESSION_EXPIRY_KEY);
+            if (firebaseCloudActive && fbAuth) {
+                try { await fbAuth.signOut(); } catch (e) {}
+            }
+            lockDashboardUI();
+            showToast("Admin Dashboard locked.");
+        }
+
+        function togglePasswordVisibility(inputId, iconId) {
+            const input = document.getElementById(inputId);
+            const icon = document.getElementById(iconId);
+            if (!input || !icon) return;
+            const isPass = input.type === 'password';
+            input.type = isPass ? 'text' : 'password';
+            icon.className = isPass ? 'fa-regular fa-eye-slash text-xs' : 'fa-regular fa-eye text-xs';
+        }
+
+        async function changeAdminPassword(event) {
+            event.preventDefault();
+            const currentPass = document.getElementById('current-admin-pass').value;
+            const newPass = document.getElementById('new-admin-pass').value;
+            const confirmPass = document.getElementById('confirm-admin-pass').value;
+
+            if (newPass.length < 8 || !/[a-zA-Z]/.test(newPass) || !/[0-9]/.test(newPass)) {
+                showToast("New password must be at least 8 characters with letters and numbers.", "error");
+                return;
+            }
+            if (newPass !== confirmPass) {
+                showToast("New password and confirm password do not match.", "error");
+                return;
+            }
+
+            if (firebaseCloudActive && fbAuth && fbAuth.currentUser) {
+                try {
+                    const user = fbAuth.currentUser;
+                    const cred = firebase.auth.EmailAuthProvider.credential(user.email, currentPass);
+                    await user.reauthenticateWithCredential(cred);
+                    await user.updatePassword(newPass);
+                    document.getElementById('change-password-form').reset();
+                    showToast("Firebase Admin Password updated securely!");
+                } catch (err) {
+                    showToast(err?.code === 'auth/wrong-password' || err?.code === 'auth/invalid-credential'
+                        ? "Current password is incorrect."
+                        : (err?.message || "Could not update password."), "error");
+                }
+                return;
+            }
+
+            const storedHash = getStoredPasswordHash();
+            const currentOk = await verifyAdminPassword(currentPass, storedHash);
+            if (!currentOk) {
+                showToast("Current password is incorrect.", "error");
+                return;
+            }
+
+            const newHash = await hashPassword(newPass);
+            localStorage.setItem(AUTH_STORAGE_KEY, newHash);
+            document.getElementById('change-password-form').reset();
+            showToast("Admin password updated securely with SHA-256!");
+        }
+
+        /* ==========================================================================
+           7. TOAST & INIT
+           ========================================================================== */
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl text-xs sm:text-sm font-bold text-white transition-all ${
+                type === 'error' ? 'bg-red-600' : 'bg-cbsCharcoal border-l-4 border-cbsRed'
+            }`;
+            toast.innerHTML = `<i class="fa-solid ${type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check text-cbsRed'}"></i><span>${escapeHtml(message)}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('admin-logo-container').innerHTML = CBS_LOGO_SVG;
+            document.getElementById('login-logo-container').innerHTML = CBS_LOGO_SVG;
+            checkAdminAuth();
+        });
+    </script>
+</body>
+</html>
